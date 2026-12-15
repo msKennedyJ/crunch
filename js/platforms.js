@@ -58,7 +58,8 @@ export function createPlatforms(scene) {
 
   // STARTING FLOOR
   // Raised slightly so the player starts comfortably above it.
-  add(480, 2900, 960, false, true);
+  const floor = add(480, 2900, 960, false, true);
+  floor.setDepth(5);
 
   // CLIMBING PLATFORMS
   const layout = [
