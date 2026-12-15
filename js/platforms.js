@@ -2,66 +2,118 @@
 export function createPlatforms(scene) {
   const group = scene.physics.add.staticGroup();
 
-  const add = (
+  // Reuse textures so we don't create duplicates.
+  const createPlatformTexture = (width, key) => {
+    if (scene.textures.exists(key)) return;
+
+    const height = 34;
+    const canvas = scene.textures.createCanvas(key, width, height);
+    const ctx = canvas.getContext();
+
+    // Main dirt body
+    ctx.fillStyle = '#89532f';
+    ctx.fillRect(0, 9, width, 25);
+
+    // Darker dirt layer
+    ctx.fillStyle = '#633b29';
+    ctx.fillRect(0, 27, width, 7);
+
+    // Dirt highlights
+    ctx.fillStyle = '#a96b3c';
+    ctx.fillRect(5, 12, width - 10, 4);
+
+    // Small dirt details
+    ctx.fillStyle = '#d69a55';
+    for (let x = 12; x < width - 8; x += 31) {
+      ctx.fillRect(x, 19 + (x % 3) * 2, 4, 3);
+    }
+
+    // Grass base
+    ctx.fillStyle = '#287b43';
+    ctx.fillRect(0, 5, width, 9);
+
+    // Bright grass surface
+    ctx.fillStyle = '#55bd50';
+    ctx.fillRect(0, 3, width, 7);
+
+    // Light green highlight
+    ctx.fillStyle = '#a1e66c';
+    ctx.fillRect(0, 3, width, 3);
+
+    // Grass blades along the top
+    ctx.fillStyle = '#75d65a';
+    for (let x = 5; x < width - 5; x += 13) {
+      ctx.fillRect(x, 0, 3, 5);
+    }
+
+    // Hanging grass on the edges
+    ctx.fillStyle = '#398d43';
+    ctx.fillRect(0, 10, 5, 5);
+    ctx.fillRect(width - 5, 10, 5, 5);
+
+    // Small roots
+    ctx.fillStyle = '#b47a43';
+    ctx.fillRect(13, 30, 3, 4);
+    ctx.fillRect(width - 22, 29, 3, 5);
+
+    // Flowers, spaced along the platform
+    ctx.fillStyle = '#ffe56b';
+    ctx.fillRect(Math.floor(width * 0.25), 0, 4, 4);
+    ctx.fillRect(Math.floor(width * 0.72), 1, 4, 4);
+
+    // Flower centres
+    ctx.fillStyle = '#f28a45';
+    ctx.fillRect(Math.floor(width * 0.25) + 1, 1, 2, 2);
+    ctx.fillRect(Math.floor(width * 0.72) + 1, 2, 2, 2);
+
+    canvas.refresh();
+  };
+
+  const addPlatform = (
     x,
     y,
     width = 150,
-    checkpoint = false,
-    startingFloor = false
+    checkpoint = false
   ) => {
-    const textureKey = `platform-${width}-${y}`;
+    const key = `grass-platform-${width}`;
 
-    // Only generate the texture if it doesn't already exist.
-    if (!scene.textures.exists(textureKey)) {
-      const height = 30;
-      const graphic = scene.add.graphics();
+    createPlatformTexture(width, key);
 
-      // Main earth platform
-      graphic.fillStyle(0x287b50);
-      graphic.fillRect(0, 9, width, 21);
-
-      // Grass surface
-      graphic.fillStyle(startingFloor ? 0x3cae60 : 0x55c76c);
-      graphic.fillRect(0, 2, width, 11);
-
-      // Bright grass highlight
-      graphic.fillStyle(0x9be47c);
-      graphic.fillRect(0, 2, width, 4);
-
-      // Small decorative grass details
-      graphic.fillStyle(0xc2f28c);
-
-      for (let i = 12; i < width - 8; i += 35) {
-        graphic.fillRect(i, 0, 5, 3);
-      }
-
-      // Soil details
-      graphic.fillStyle(0x1c573f);
-      graphic.fillRect(8, 19, 8, 6);
-      graphic.fillRect(width - 20, 20, 8, 5);
-
-      graphic.generateTexture(textureKey, width, height);
-      graphic.destroy();
-    }
-
-    const platform = group.create(x, y, textureKey);
+    const platform = group.create(x, y, key);
 
     platform.setOrigin(0.5, 0.5);
     platform.refreshBody();
 
     platform.isCheckpoint = checkpoint;
     platform.reached = false;
-    platform.isStartingFloor = startingFloor;
+
+    // Checkpoints get a special visual marker.
+    if (checkpoint) {
+      const marker = scene.add.text(
+        x,
+        y - 30,
+        '✦',
+        {
+          fontFamily: 'monospace',
+          fontSize: '24px',
+          color: '#ffe56b',
+          stroke: '#633b29',
+          strokeThickness: 3
+        }
+      );
+
+      marker.setOrigin(0.5);
+      marker.setDepth(5);
+      platform.checkpointMarker = marker;
+    }
 
     return platform;
   };
 
-  // STARTING FLOOR
-  // Raised slightly so the player starts comfortably above it.
-  const floor = add(480, 2900, 960, false, true);
-  floor.setDepth(5);
+  // Starting ground
+  addPlatform(480, 2970, 960);
 
-  // CLIMBING PLATFORMS
+  // Climbing platforms
   const layout = [
     [480, 2840, 180],
     [260, 2700, 145],
@@ -87,11 +139,13 @@ export function createPlatforms(scene) {
   ];
 
   layout.forEach((item, i) => {
-    add(
+    const isCheckpoint = i === 9 || i === 17;
+
+    addPlatform(
       item[0],
       item[1],
       item[2],
-      i === 9 || i === 17
+      isCheckpoint
     );
   });
 
