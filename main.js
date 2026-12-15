@@ -5,10 +5,14 @@ import {
   updatePlatforms,
   createSpringsGroup,
   maybeAttachSpring,
-  syncSpringsWithPlatforms
+  syncSpringsWithPlatforms,
+  createStarsGroup,
+  maybeAttachStar,
+  updateStars
 } from './js/platforms.js';
 import { createEnergy } from './js/energy.js';
 import { KanjiEnergyQuiz } from './js/kanjiQuiz.js';
+import { SoundEffects } from './js/sound.js';
 
 const WORLD_WIDTH = 1152;
 const INITIAL_TOP_Y = -4000;
@@ -24,6 +28,8 @@ class CrunchScene extends Phaser.Scene {
   create() {
     this.worldTopY = INITIAL_TOP_Y;
     this.highestAltitude = 0;
+    this.starCount = 0;
+    this.sfx = new SoundEffects();
 
     // Wider physics & camera bounds; top expands automatically as you climb
     this.physics.world.setBounds(
@@ -45,10 +51,11 @@ class CrunchScene extends Phaser.Scene {
     this.createClouds();
     this.createBreeze();
 
-    // Platforms, springs, and player
+    // Platforms, springs, stars, and player
     this.springs = createSpringsGroup(this);
+    this.stars = createStarsGroup(this);
     this.platforms = createPlatforms(this);
-    this.attachSpringsToExistingPlatforms();
+    this.attachPropsToExistingPlatforms();
 
     this.player = createPlayer(this, START_X, START_Y);
     this.physics.add.collider(this.player, this.platforms);
@@ -60,6 +67,7 @@ class CrunchScene extends Phaser.Scene {
       spring.cooldown = 0.25;
       player.setVelocityY(-840);
       player.jumpCount = 1; // Allow a mid-air double jump after a spring launch
+      this.sfx.spring();
 
       this.tweens.add({
         targets: spring,
@@ -74,6 +82,25 @@ class CrunchScene extends Phaser.Scene {
           }
         }
       });
+    });
+
+    // Collectible star pickup overlap
+    this.physics.add.overlap(this.player, this.stars, (player, star) => {
+      if (!star.active) return;
+
+      star.disableBody(true, true);
+      this.starCount++;
+      this.sfx.star();
+
+      // Small energy bonus on star pickup
+      if (this.energy && typeof this.energy.value === 'number') {
+        this.energy.value = Math.min(100, this.energy.value + 6);
+        this.energy.updateHud();
+      }
+
+      if (this.starsText) {
+        this.starsText.setText(`STARS: ${this.starCount}`);
+      }
     });
 
     // Frame both the player and the bottom floor clearly on frame 1
@@ -97,7 +124,7 @@ class CrunchScene extends Phaser.Scene {
       this.scale.height || 680
     );
 
-    // Altitude & Best HUD (top-right, fixed to camera)
+    // Altitude, Best & Stars HUD (top-right, fixed to camera)
     this.createAltitudeHud();
 
     // Starting checkpoint & game state
@@ -128,6 +155,7 @@ class CrunchScene extends Phaser.Scene {
 
         if (platform.isCheckpoint && !platform.reached && feetNearTop) {
           platform.reached = true;
+          this.sfx.checkpoint();
 
           this.checkpoint = {
             x: platform.x,
@@ -150,7 +178,7 @@ class CrunchScene extends Phaser.Scene {
     // Welcome message
     this.showMessage(
       'ENDLESS CRUNCH',
-      'Climb as high as you can! Watch out for moving and fragile platforms.',
+      'Climb as high as you can! Collect stars, use springs, and watch fragile ledges.',
       2200
     );
 
@@ -160,12 +188,17 @@ class CrunchScene extends Phaser.Scene {
     });
   }
 
-  attachSpringsToExistingPlatforms() {
-    if (!this.platforms || !this.springs) return;
+  attachPropsToExistingPlatforms() {
+    if (!this.platforms) return;
     this.platforms.getChildren().forEach((plat) => {
-      if (plat.kind !== 'ground' && !plat.hasSpringChecked) {
-        plat.hasSpringChecked = true;
-        maybeAttachSpring(this, this.springs, plat);
+      if (plat.kind !== 'ground' && !plat.hasPropsChecked) {
+        plat.hasPropsChecked = true;
+        if (this.springs) {
+          maybeAttachSpring(this, this.springs, plat);
+        }
+        if (this.stars) {
+          maybeAttachStar(this, this.stars, plat);
+        }
       }
     });
   }
@@ -177,28 +210,42 @@ class CrunchScene extends Phaser.Scene {
       .setDepth(90);
 
     const hudBg = this.add
-      .rectangle(0, 0, 196, 66, 0x102b35, 0.88)
+      .rectangle(0, 0, 196, 88, 0x102b35, 0.88)
       .setOrigin(1, 0)
       .setStrokeStyle(3, 0xd7e8d3);
 
     this.altitudeText = this.add
-      .text(-16, 10, 'ALT: 0m', {
+      .text(-16, 8, 'ALT: 0m', {
         fontFamily: 'monospace',
-        fontSize: '20px',
+        fontSize: '19px',
         color: '#42e0ad',
         fontStyle: 'bold'
       })
       .setOrigin(1, 0);
 
     this.bestAltitudeText = this.add
-      .text(-16, 36, 'BEST: 0m', {
+      .text(-16, 33, 'BEST: 0m', {
         fontFamily: 'monospace',
-        fontSize: '15px',
+        fontSize: '14px',
         color: '#ffe066'
       })
       .setOrigin(1, 0);
 
-    this.altitudeHud.add([hudBg, this.altitudeText, this.bestAltitudeText]);
+    this.starsText = this.add
+      .text(-16, 55, 'STARS: 0', {
+        fontFamily: 'monospace',
+        fontSize: '15px',
+        color: '#fff099',
+        fontStyle: 'bold'
+      })
+      .setOrigin(1, 0);
+
+    this.altitudeHud.add([
+      hudBg,
+      this.altitudeText,
+      this.bestAltitudeText,
+      this.starsText
+    ]);
   }
 
   // --------------------------------------------------
@@ -363,15 +410,16 @@ class CrunchScene extends Phaser.Scene {
       return;
     }
 
-    // Update moving and fragile platforms + springs
+    // Update moving and fragile platforms + springs + stars
     updatePlatforms(this, this.platforms, time, delta, this.player);
     syncSpringsWithPlatforms(this.springs, delta);
+    updateStars(this.stars, time);
 
     // Generate more platforms ahead of the player infinitely
     const generateAheadY = this.player.y - 1400;
     if (generateAheadY < this.platforms.highestGeneratedY) {
       spawnPlatformsUpTo(this, this.platforms, generateAheadY);
-      this.attachSpringsToExistingPlatforms();
+      this.attachPropsToExistingPlatforms();
     }
 
     // Expand world & camera ceiling smoothly when approaching the top bound
@@ -412,9 +460,11 @@ class CrunchScene extends Phaser.Scene {
     }
 
     if (jump && this.player.jumpCount < this.player.maxJumps) {
+      const isSecondJump = this.player.jumpCount === 1;
       this.player.setVelocityY(-595);
       this.player.jumpCount++;
       this.energy.spend(2.5);
+      this.sfx.jump(isSecondJump);
     }
 
     if (left || right) {
@@ -484,6 +534,7 @@ class CrunchScene extends Phaser.Scene {
 
     this.kanjiQuiz.open((answeredCorrectly) => {
       if (answeredCorrectly) {
+        this.sfx.quizCorrect();
         this.energy.refillForPrototype();
         this.physics.resume();
         this.showMessage(
