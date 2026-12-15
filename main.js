@@ -1,1 +1,128 @@
+import { createPlayer } from './js/player.js';
+import { createPlatforms } from './js/platforms.js';
+import { createEnergy } from './js/energy.js';
+import { createLevel } from './js/level.js';
 
+class CrunchScene extends Phaser.Scene {
+  constructor() { super('CrunchScene'); }
+
+  create() {
+    this.physics.world.setBounds(0, 0, 960, 3000);
+    this.cameras.main.setBounds(0, 0, 960, 3000);
+    this.cameras.main.setBackgroundColor('#83d8ee');
+
+    this.drawBackground();
+    this.platforms = createPlatforms(this);
+    this.player = createPlayer(this, 470, 2800);
+    this.physics.add.collider(this.player, this.platforms);
+
+    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+    this.cameras.main.setDeadzone(180, 110);
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys('A,D,W,SPACE,R');
+    this.energy = createEnergy(this);
+
+    this.physics.add.overlap(this.player, this.platforms, (player, platform) => {
+      if (platform.isCheckpoint && !platform.reached) {
+        platform.reached = true;
+        this.showMessage('CHECKPOINT!', 'A little further up the climb…', 1200);
+      }
+    });
+
+    this.message = null;
+    this.gameFinished = false;
+    this.gameOverOverlay = null;
+    this.showMessage('THE CRUNCH', 'Reach the summit! Move with ← → and jump with SPACE.', 2200);
+    this.events.on('energy-empty', () => this.energyEmpty());
+  }
+
+  update(time, delta) {
+    if (this.energy.paused) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
+        if (this.gameFinished) this.scene.restart();
+        else this.energy.refillForPrototype();
+      }
+      return;
+    }
+    const left = this.cursors.left.isDown || this.keys.A.isDown;
+    const right = this.cursors.right.isDown || this.keys.D.isDown;
+    const jump = Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
+      Phaser.Input.Keyboard.JustDown(this.cursors.space) ||
+      Phaser.Input.Keyboard.JustDown(this.keys.W) ||
+      Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
+
+    const speed = 245;
+    this.player.setVelocityX(left ? -speed : right ? speed : 0);
+    if (jump && this.player.body.blocked.down) {
+      this.player.setVelocityY(-590);
+      this.energy.spend(2.5);
+    }
+    if (left || right) this.energy.spend(delta * 0.0025);
+    this.player.setFlipX(left);
+
+    if (this.player.y < 40) {
+      this.gameFinished = true;
+      this.showMessage('SUMMIT REACHED!', 'You climbed the Grasslands! Press R to play again.', 0);
+      this.physics.pause();
+      this.energy.paused = true;
+    }
+    if (this.player.y > 3050) this.scene.restart();
+    this.energy.updateHud();
+  }
+
+  showMessage(title, subtitle, duration = 1600) {
+    if (this.message) this.message.destroy();
+    const panel = this.add.container(480, 300).setScrollFactor(0).setDepth(100);
+    const bg = this.add.rectangle(0, 0, 590, 116, 0x102b35, 0.94)
+      .setStrokeStyle(4, 0xd7e8d3);
+    const heading = this.add.text(0, -22, title, {
+      fontFamily: 'monospace', fontSize: '25px', color: '#42e0ad',
+      align: 'center', fontStyle: 'bold'
+    }).setOrigin(0.5);
+    const detail = this.add.text(0, 22, subtitle, {
+      fontFamily: 'sans-serif', fontSize: '17px', color: '#f7f4df',
+      align: 'center', wordWrap: { width: 530 }
+    }).setOrigin(0.5);
+    panel.add([bg, heading, detail]);
+    this.message = panel;
+    if (duration > 0) {
+      this.time.delayedCall(duration, () => {
+        if (this.message === panel) {
+          panel.destroy();
+          this.message = null;
+        }
+      });
+    }
+  }
+
+  drawBackground() {
+    const g = this.add.graphics();
+    // Soft sky bands and distant hills.
+    g.fillGradientStyle(0x83d8ee, 0x83d8ee, 0xc6f0dc, 0xc6f0dc, 1);
+    g.fillRect(0, 0, 960, 3000);
+    for (let y = 120; y < 3000; y += 420) {
+      g.fillStyle(0xffffff, 0.38);
+      g.fillEllipse(130 + (y % 3) * 210, y, 110, 26);
+      g.fillEllipse(190 + (y % 2) * 260, y + 15, 150, 24);
+      g.fillStyle(0x5ebd9b, 0.25);
+      g.fillTriangle(0, y + 170, 270, y - 70, 540, y + 170);
+      g.fillTriangle(400, y + 190, 700, y - 55, 960, y + 190);
+    }
+    g.setDepth(-10);
+  }
+}
+
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: 960,
+  height: 600,
+  backgroundColor: '#83d8ee',
+  pixelArt: true,
+  roundPixels: true,
+  physics: { default: 'arcade', arcade: { gravity: { y: 1050 }, debug: false } },
+  scene: [CrunchScene],
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH }
+};
+new Phaser.Game(config);

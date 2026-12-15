@@ -1,1 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Crunch</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="site-header">
+      <div class="brand">THE <span>CRUNCH</span></div>
+      <div class="tagline">CLIMB. LEARN. CONQUER.</div>
+    </header>
 
+    <section class="game-shell" aria-label="The Crunch game">
+      <div class="hud">
+        <div class="hud-label">WORLD 1 <span>·</span> THE GRASSLANDS</div>
+        <div class="energy-wrap">
+          <span class="energy-title">ENERGY</span>
+          <div class="energy-track"><div id="energy-fill" class="energy-fill"></div></div>
+          <span id="energy-value" class="energy-value">100%</span>
+        </div>
+      </div>
+      <div id="game"></div>
+      <div class="help-bar">
+        <span><kbd>←</kbd> <kbd>→</kbd> MOVE</span>
+        <span><kbd>SPACE</kbd> / <kbd>↑</kbd> JUMP</span>
+        <span><kbd>R</kbd> RESTART</span>
+      </div>
+    </section>
+
+    <p class="intro">Climb the Grasslands, keep an eye on your energy, and see how high you can get.</p>
+    <footer>THE CRUNCH · EARLY PLAYABLE PROTOTYPE</footer>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
