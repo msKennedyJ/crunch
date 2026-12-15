@@ -1,0 +1,17 @@
+{
+  "categories": [
+    {
+      "id": "sample",
+      "name": "Sample questions",
+      "questions": [
+        {
+          "id": "q1",
+          "question": "What is 8 × 7?",
+          "answers": ["54", "56", "64", "48"],
+          "correctAnswer": 1,
+          "explanation": "8 groups of 7 make 56."
+        }
+      ]
+    }
+  ]
+}
