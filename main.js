@@ -1,5 +1,12 @@
 import { createPlayer } from './js/player.js';
-import { createPlatforms, spawnPlatformsUpTo, updatePlatforms } from './js/platforms.js';
+import {
+  createPlatforms,
+  spawnPlatformsUpTo,
+  updatePlatforms,
+  createSpringsGroup,
+  maybeAttachSpring,
+  syncSpringsWithPlatforms
+} from './js/platforms.js';
 import { createEnergy } from './js/energy.js';
 
 const WORLD_WIDTH = 1152;
@@ -18,8 +25,18 @@ class CrunchScene extends Phaser.Scene {
     this.highestAltitude = 0;
 
     // Wider physics & camera bounds; top expands automatically as you climb
-    this.physics.world.setBounds(0, this.worldTopY, WORLD_WIDTH, WORLD_BOTTOM_Y - this.worldTopY);
-    this.cameras.main.setBounds(0, this.worldTopY, WORLD_WIDTH, WORLD_BOTTOM_Y - this.worldTopY);
+    this.physics.world.setBounds(
+      0,
+      this.worldTopY,
+      WORLD_WIDTH,
+      WORLD_BOTTOM_Y - this.worldTopY
+    );
+    this.cameras.main.setBounds(
+      0,
+      this.worldTopY,
+      WORLD_WIDTH,
+      WORLD_BOTTOM_Y - this.worldTopY
+    );
     this.cameras.main.setBackgroundColor('#6bc5eb');
 
     // Background and atmosphere
@@ -27,10 +44,36 @@ class CrunchScene extends Phaser.Scene {
     this.createClouds();
     this.createBreeze();
 
-    // Platforms and player
+    // Platforms, springs, and player
+    this.springs = createSpringsGroup(this);
     this.platforms = createPlatforms(this);
+    this.attachSpringsToExistingPlatforms();
+
     this.player = createPlayer(this, START_X, START_Y);
     this.physics.add.collider(this.player, this.platforms);
+
+    // Spring pad launch overlap
+    this.physics.add.overlap(this.player, this.springs, (player, spring) => {
+      if (!spring.active || spring.cooldown > 0) return;
+
+      spring.cooldown = 0.25;
+      player.setVelocityY(-840);
+      player.jumpCount = 1; // Allow a mid-air double jump after a spring launch
+
+      this.tweens.add({
+        targets: spring,
+        scaleY: { from: 0.65, to: 1.15 },
+        yoyo: true,
+        duration: 110,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          if (spring.active) {
+            spring.setScale(1, 1);
+            spring.refreshBody();
+          }
+        }
+      });
+    });
 
     // Wider camera framing so more of the climb is visible from the beginning
     this.cameras.main.setDeadzone(240, 130);
@@ -47,6 +90,9 @@ class CrunchScene extends Phaser.Scene {
 
     // Energy
     this.energy = createEnergy(this);
+
+    // Altitude & Best HUD (top-right, fixed to camera)
+    this.createAltitudeHud();
 
     // Starting checkpoint
     this.checkpoint = {
@@ -77,6 +123,10 @@ class CrunchScene extends Phaser.Scene {
             y: platform.y - 55
           };
 
+          if (platform.checkpointBanner) {
+            platform.checkpointBanner.setScale(1.15);
+          }
+
           this.showMessage(
             'CHECKPOINT!',
             'Progress saved! Keep climbing higher.',
@@ -97,6 +147,47 @@ class CrunchScene extends Phaser.Scene {
     this.events.on('energy-empty', () => {
       this.energyEmpty();
     });
+  }
+
+  attachSpringsToExistingPlatforms() {
+    if (!this.platforms || !this.springs) return;
+    this.platforms.getChildren().forEach((plat) => {
+      if (plat.kind !== 'ground' && !plat.hasSpringChecked) {
+        plat.hasSpringChecked = true;
+        maybeAttachSpring(this, this.springs, plat);
+      }
+    });
+  }
+
+  createAltitudeHud() {
+    this.altitudeHud = this.add
+      .container(WORLD_WIDTH - 24, 24)
+      .setScrollFactor(0)
+      .setDepth(90);
+
+    const hudBg = this.add
+      .rectangle(0, 0, 196, 66, 0x102b35, 0.88)
+      .setOrigin(1, 0)
+      .setStrokeStyle(3, 0xd7e8d3);
+
+    this.altitudeText = this.add
+      .text(-16, 10, 'ALT: 0m', {
+        fontFamily: 'monospace',
+        fontSize: '20px',
+        color: '#42e0ad',
+        fontStyle: 'bold'
+      })
+      .setOrigin(1, 0);
+
+    this.bestAltitudeText = this.add
+      .text(-16, 36, 'BEST: 0m', {
+        fontFamily: 'monospace',
+        fontSize: '15px',
+        color: '#ffe066'
+      })
+      .setOrigin(1, 0);
+
+    this.altitudeHud.add([hudBg, this.altitudeText, this.bestAltitudeText]);
   }
 
   // --------------------------------------------------
@@ -161,7 +252,8 @@ class CrunchScene extends Phaser.Scene {
 
     for (let y = 2650; y > this.worldTopY + 200; y -= 260) {
       const rowIndex = Math.abs(Math.floor(y / 260));
-      const x = 110 + ((rowIndex * 310 + (Math.abs(y) % 5) * 80) % (WORLD_WIDTH - 220));
+      const x =
+        110 + ((rowIndex * 310 + (Math.abs(y) % 5) * 80) % (WORLD_WIDTH - 220));
       const scale = 0.78 + (rowIndex % 3) * 0.22;
 
       const cloud = this.add.image(x, y, 'sky-cloud');
@@ -172,7 +264,11 @@ class CrunchScene extends Phaser.Scene {
 
       this.tweens.add({
         targets: cloud,
-        x: Phaser.Math.Clamp(x + (rowIndex % 2 === 0 ? 40 : -40), 60, WORLD_WIDTH - 60),
+        x: Phaser.Math.Clamp(
+          x + (rowIndex % 2 === 0 ? 40 : -40),
+          60,
+          WORLD_WIDTH - 60
+        ),
         duration: 6000 + (rowIndex % 4) * 1500,
         yoyo: true,
         repeat: -1,
@@ -249,13 +345,15 @@ class CrunchScene extends Phaser.Scene {
       return;
     }
 
-    // Update moving and fragile platforms
+    // Update moving and fragile platforms + springs
     updatePlatforms(this, this.platforms, time, delta, this.player);
+    syncSpringsWithPlatforms(this.springs, delta);
 
     // Generate more platforms ahead of the player infinitely
     const generateAheadY = this.player.y - 1400;
     if (generateAheadY < this.platforms.highestGeneratedY) {
       spawnPlatformsUpTo(this, this.platforms, generateAheadY);
+      this.attachSpringsToExistingPlatforms();
     }
 
     // Expand world & camera ceiling smoothly when approaching the top bound
@@ -288,7 +386,8 @@ class CrunchScene extends Phaser.Scene {
     this.player.setVelocityX(left ? -speed : right ? speed : 0);
     this.player.x = Phaser.Math.Clamp(this.player.x, 24, WORLD_WIDTH - 24);
 
-    const grounded = this.player.body.blocked.down || this.player.body.touching.down;
+    const grounded =
+      this.player.body.blocked.down || this.player.body.touching.down;
 
     if (grounded) {
       this.player.jumpCount = 0;
@@ -310,10 +409,18 @@ class CrunchScene extends Phaser.Scene {
       this.player.setFlipX(false);
     }
 
-    // Track highest climb
-    const currentAltitude = Math.max(0, Math.round(START_Y - this.player.y));
-    if (currentAltitude > this.highestAltitude) {
-      this.highestAltitude = currentAltitude;
+    // Track highest climb (25px = 1m)
+    const currentMeters = Math.max(
+      0,
+      Math.floor((START_Y - this.player.y) / 25)
+    );
+    if (currentMeters > this.highestAltitude) {
+      this.highestAltitude = currentMeters;
+    }
+
+    if (this.altitudeText && this.bestAltitudeText) {
+      this.altitudeText.setText(`ALT: ${currentMeters}m`);
+      this.bestAltitudeText.setText(`BEST: ${this.highestAltitude}m`);
     }
 
     // Respawn if falling well below current checkpoint or bottom of world
