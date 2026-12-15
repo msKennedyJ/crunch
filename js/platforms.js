@@ -434,17 +434,17 @@ export function updatePlatforms(scene, group, time, delta, player) {
 
     if (plat.kind === 'fragile' && plat.triggered && !plat.fallen) {
       plat.fragileTimer = (plat.fragileTimer || 0) + dt;
-      // Shake before dropping
-      plat.x = plat.baseX + Math.sin(time * 0.06) * 3;
+      // Visible horizontal shake before dropping
+      plat.x = plat.baseX + Math.sin(time * 0.07) * 5;
       plat.refreshBody();
 
-      if (plat.fragileTimer >= 0.55) {
+      if (plat.fragileTimer >= 0.45) {
         plat.fallen = true;
         plat.body.enable = false;
 
         scene.tweens.add({
           targets: plat,
-          y: plat.baseY + 130,
+          y: plat.baseY + 150,
           alpha: 0,
           duration: 320,
           ease: 'Quad.easeIn',
