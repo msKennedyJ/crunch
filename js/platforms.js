@@ -1,7 +1,7 @@
 export function createPlatforms(scene) {
   const group = scene.physics.add.staticGroup();
   group.highestGeneratedY = 3000;
-  group.lastX = 480;
+  group.lastX = 576;
   group.platformIndex = 0;
 
   // Create a detailed pixel-art platform texture.
@@ -184,13 +184,41 @@ export function createPlatforms(scene) {
     return banner;
   }
 
+  // Picks a wider horizontal position across left, center-left, center-right, and right lanes
+  function pickSpreadX(worldW, prevX, step) {
+    const margin = 95;
+    const minX = margin;
+    const maxX = worldW - margin;
+
+    // Alternate sides with wide horizontal jumps so platforms aren't bunched in the middle
+    const goRight = prevX < worldW * 0.45 ? true : prevX > worldW * 0.55 ? false : step % 2 === 0;
+    const jumpDist = Phaser.Math.Between(240, 460);
+    let candidate = goRight ? prevX + jumpDist : prevX - jumpDist;
+
+    // If too close to an edge, pick a strong target on the opposite half of the screen
+    if (candidate < minX) {
+      candidate = Phaser.Math.Between(Math.round(worldW * 0.52), maxX);
+    } else if (candidate > maxX) {
+      candidate = Phaser.Math.Between(minX, Math.round(worldW * 0.48));
+    }
+
+    // Avoid landing right on top of the previous X coordinate
+    if (Math.abs(candidate - prevX) < 160) {
+      candidate = prevX < worldW * 0.5
+        ? Phaser.Math.Between(Math.round(worldW * 0.62), maxX)
+        : Phaser.Math.Between(minX, Math.round(worldW * 0.38));
+    }
+
+    return Phaser.Math.Clamp(candidate, minX, maxX);
+  }
+
   function createPlatform(x, y, width = 150, options = {}) {
     const {
       checkpoint = false,
       index = 0,
       isGround = false,
       kind = 'normal',
-      moveRange = 85,
+      moveRange = 95,
       moveSpeed = 1.4
     } = options;
 
@@ -211,6 +239,9 @@ export function createPlatforms(scene) {
     platform.moveRange = moveRange;
     platform.moveSpeed = moveSpeed;
     platform.movePhase = Math.random() * Math.PI * 2;
+    platform.triggered = false;
+    platform.fallen = false;
+    platform.fragileTimer = 0;
     platform.decorations = [];
 
     const surfaceY = y - 21;
@@ -232,7 +263,7 @@ export function createPlatforms(scene) {
   const worldW = scene.physics.world.bounds.width || 1152;
   createPlatform(worldW / 2, 2970, worldW, false, 0, true);
 
-  // Initial climb up to y = 1400
+  // Initial climb up to y = 1400 with wide horizontal spread
   let curY = 2840;
   let curX = worldW / 2;
   let step = 1;
@@ -240,24 +271,23 @@ export function createPlatforms(scene) {
   while (curY > 1400) {
     const difficulty = Phaser.Math.Clamp((2840 - curY) / 3500, 0, 1);
     const width = Math.round(
-      Phaser.Math.Linear(175, 110, difficulty) + (Math.random() * 30 - 15)
+      Phaser.Math.Linear(175, 110, difficulty) + (Math.random() * 24 - 12)
     );
-    const dx = Phaser.Math.Between(150, 270) * (step % 2 === 0 ? 1 : -1);
-    curX = Phaser.Math.Clamp(curX + dx, 110, worldW - 110);
+    curX = pickSpreadX(worldW, curX, step);
 
     const isCheckpoint = step % 10 === 0;
     let kind = 'normal';
-    if (!isCheckpoint && step > 3) {
+    if (!isCheckpoint && step > 2) {
       const roll = Math.random();
-      if (roll < 0.22 + difficulty * 0.2) kind = 'moving';
-      else if (roll < 0.36 + difficulty * 0.2) kind = 'fragile';
+      if (roll < 0.24 + difficulty * 0.2) kind = 'moving';
+      else if (roll < 0.4 + difficulty * 0.2) kind = 'fragile';
     }
 
     createPlatform(curX, curY, width, {
       checkpoint: isCheckpoint,
       index: step,
       kind,
-      moveRange: Phaser.Math.Between(65, 115),
+      moveRange: Phaser.Math.Between(70, 125),
       moveSpeed: 1.1 + difficulty * 1.1
     });
 
@@ -270,6 +300,7 @@ export function createPlatforms(scene) {
   group.platformIndex = step;
   group.getTextureKey = createPlatformTexture;
   group.createBanner = addCheckpointBanner;
+  group.pickSpreadX = pickSpreadX;
 
   return group;
 }
@@ -282,17 +313,17 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
     const heightClimbed = Math.max(0, 2840 - group.highestGeneratedY);
     const difficulty = 1 - Math.exp(-heightClimbed / 4200);
 
-    const minW = Math.round(Phaser.Math.Linear(120, 76, difficulty));
-    const maxW = Math.round(Phaser.Math.Linear(175, 115, difficulty));
+    const minW = Math.round(Phaser.Math.Linear(120, 78, difficulty));
+    const maxW = Math.round(Phaser.Math.Linear(175, 118, difficulty));
     const width = Phaser.Math.Between(minW, maxW);
 
-    const minGapX = Math.round(Phaser.Math.Linear(140, 210, difficulty));
-    const maxGapX = Math.round(Phaser.Math.Linear(260, 380, difficulty));
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    let nextX = group.lastX + dir * Phaser.Math.Between(minGapX, maxGapX);
-
-    if (nextX < 105) nextX = Phaser.Math.Between(120, 340);
-    if (nextX > worldW - 105) nextX = Phaser.Math.Between(worldW - 340, worldW - 120);
+    const nextX = group.pickSpreadX
+      ? group.pickSpreadX(worldW, group.lastX, step)
+      : Phaser.Math.Clamp(
+          group.lastX + (step % 2 === 0 ? 1 : -1) * Phaser.Math.Between(240, 440),
+          95,
+          worldW - 95
+        );
 
     const minGapY = Math.round(Phaser.Math.Linear(122, 145, difficulty));
     const maxGapY = Math.round(Phaser.Math.Linear(148, 178, difficulty));
@@ -302,8 +333,8 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
     let kind = 'normal';
     if (!isCheckpoint) {
       const roll = Math.random();
-      const movingChance = 0.2 + difficulty * 0.25;
-      const fragileChance = 0.14 + difficulty * 0.22;
+      const movingChance = 0.22 + difficulty * 0.25;
+      const fragileChance = 0.16 + difficulty * 0.22;
       if (roll < movingChance) {
         kind = 'moving';
       } else if (roll < movingChance + fragileChance) {
@@ -344,9 +375,12 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
     plat.baseY = nextY;
     plat.prevX = nextX;
     plat.prevY = nextY;
-    plat.moveRange = Phaser.Math.Between(70, 130);
+    plat.moveRange = Phaser.Math.Between(75, 135);
     plat.moveSpeed = 1.2 + difficulty * 1.4;
     plat.movePhase = Math.random() * Math.PI * 2;
+    plat.triggered = false;
+    plat.fallen = false;
+    plat.fragileTimer = 0;
     plat.decorations = [];
 
     if (isCheckpoint && group.createBanner) {
@@ -367,12 +401,12 @@ export function updatePlatforms(scene, group, time, delta, player) {
 
   for (let i = 0; i < children.length; i++) {
     const plat = children[i];
-    if (!plat.active || !plat.body || !plat.body.enable) continue;
+    if (!plat.active || !plat.body) continue;
 
     plat.prevX = plat.x;
     plat.prevY = plat.y;
 
-    if (plat.kind === 'moving') {
+    if (plat.kind === 'moving' && plat.body.enable) {
       const offset =
         Math.sin(time * 0.0015 * plat.moveSpeed + plat.movePhase) * plat.moveRange;
       plat.x = plat.baseX + offset;
@@ -407,18 +441,34 @@ export function updatePlatforms(scene, group, time, delta, player) {
       if (plat.fragileTimer >= 0.55) {
         plat.fallen = true;
         plat.body.enable = false;
+
         scene.tweens.add({
           targets: plat,
-          y: plat.y + 140,
+          y: plat.baseY + 130,
           alpha: 0,
-          duration: 350,
+          duration: 320,
+          ease: 'Quad.easeIn',
           onComplete: () => {
-            if (plat.decorations) {
-              plat.decorations.forEach((d) => {
-                if (d && d.active) d.destroy();
+            if (!plat.active) return;
+
+            // Respawn after a short interval (2.2s)
+            scene.time.delayedCall(2200, () => {
+              if (!plat.active || !plat.body) return;
+              plat.setPosition(plat.baseX, plat.baseY);
+              plat.setAlpha(0);
+              plat.triggered = false;
+              plat.fallen = false;
+              plat.fragileTimer = 0;
+              plat.body.enable = true;
+              plat.refreshBody();
+
+              scene.tweens.add({
+                targets: plat,
+                alpha: 1,
+                duration: 240,
+                ease: 'Quad.easeOut'
               });
-            }
-            plat.destroy();
+            });
           }
         });
       }
@@ -502,7 +552,7 @@ export function syncSpringsWithPlatforms(springsGroup, delta) {
     }
 
     const plat = spring.parentPlatform;
-    if (plat && plat.active) {
+    if (plat && plat.active && plat.body && plat.body.enable) {
       const targetX = plat.x + spring.offsetX;
       const targetY = plat.y - 21 - 7;
       if (Math.abs(spring.x - targetX) > 0.1 || Math.abs(spring.y - targetY) > 0.1) {
