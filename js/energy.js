@@ -17,15 +17,17 @@ export function createEnergy(scene) {
       const value = document.getElementById('energy-value');
       if (!fill || !value) return;
       fill.style.width = this.value + '%';
-      fill.style.background = this.value < 25 ? '#ff6b6b' : this.value < 55 ? '#ffd166' : '#42e0ad';
+      fill.style.background =
+        this.value < 25 ? '#ff6b6b' : this.value < 55 ? '#ffd166' : '#42e0ad';
       value.textContent = Math.ceil(this.value) + '%';
     },
     refillForPrototype() {
       this.value = 100;
       this.paused = false;
       this.updateHud();
-      scene.physics.resume();
-      scene.showMessage('ENERGY RESTORED', 'Temporary prototype refill. Questions come next!', 1700);
+      if (scene.physics && scene.physics.world && scene.physics.world.isPaused) {
+        scene.physics.resume();
+      }
     }
   };
   state.updateHud();
