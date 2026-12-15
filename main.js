@@ -20,7 +20,7 @@ class CrunchScene extends Phaser.Scene {
     // Level and player
     //this.level = createLevel(this);
     this.platforms = createPlatforms(this);
-    this.player = createPlayer(this, 470, 2800);
+    this.player = createPlayer(this, 470, 2750);
 
     this.physics.add.collider(this.player, this.platforms);
 
