@@ -18,7 +18,7 @@ class CrunchScene extends Phaser.Scene {
     this.drawBackground();
 
     // Level and player
-    this.level = createLevel(this);
+    //this.level = createLevel(this);
     this.platforms = createPlatforms(this);
     this.player = createPlayer(this, 470, 2800);
 
