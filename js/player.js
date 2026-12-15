@@ -2,7 +2,7 @@ export function createPlayer(scene, x, y) {
   const key = 'crunch-hero';
   const W = 32;
   const H = 40;
-  const frameNames = ['idle0', 'idle1', 'run0', 'run1', 'jump', 'fall'];
+  const frameNames = ['idle0', 'idle1', 'run0', 'run1', 'jump0', 'jump1', 'fall'];
 
   if (!scene.textures.exists(key)) {
     const canvas = scene.textures.createCanvas(key, W * 6, H);
