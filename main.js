@@ -470,14 +470,14 @@ class CrunchScene extends Phaser.Scene {
 energyEmpty() {
     if (this.kanjiQuiz && this.kanjiQuiz.isOpen) return;
 
-    this.player.setVelocity(0, 0);
+    if (this.player && this.player.body) {
+      this.player.setVelocity(0, 0);
+    }
 
     this.kanjiQuiz.open((answeredCorrectly) => {
       if (answeredCorrectly) {
-        if (typeof this.energy.refillForPrototype === 'function') {
-          this.energy.refillForPrototype();
-        }
-        this.energy.paused = false;
+        this.energy.refillForPrototype();
+        this.physics.resume();
         this.showMessage(
           'ENERGY RESTORED!',
           'Great Kanji knowledge! Back to the climb.',
