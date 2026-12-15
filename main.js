@@ -54,32 +54,47 @@ class CrunchScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.platforms);
 
     // Spring pad launch overlap
-    this.physics.add.overlap(this.player, this.springs, (player, spring) => {
-      if (!spring.active || spring.cooldown > 0) return;
+   this.physics.add.overlap(
+      this.player,
+      this.platforms,
+      (player, platform) => {
+        if (!platform.active || !platform.body || !platform.body.enable) return;
 
-      spring.cooldown = 0.25;
-      player.setVelocityY(-840);
-      player.jumpCount = 1; // Allow a mid-air double jump after a spring launch
+        const feetNearTop =
+          player.body.blocked.down ||
+          player.body.touching.down ||
+          (Math.abs(player.body.bottom - platform.body.top) <= 8 &&
+            player.body.velocity.y >= -20);
 
-      this.tweens.add({
-        targets: spring,
-        scaleY: { from: 0.65, to: 1.15 },
-        yoyo: true,
-        duration: 110,
-        ease: 'Quad.easeOut',
-        onComplete: () => {
-          if (spring.active) {
-            spring.setScale(1, 1);
-            spring.refreshBody();
-          }
+        if (feetNearTop && platform.kind === 'fragile' && !platform.triggered) {
+          platform.triggered = true;
+          platform.fragileTimer = 0;
         }
-      });
-    });
 
-    // Wider camera framing so more of the climb is visible from the beginning
+        if (platform.isCheckpoint && !platform.reached && feetNearTop) {
+          platform.reached = true;
+
+          this.checkpoint = {
+            x: platform.x,
+            y: platform.y - 55
+          };
+
+          if (platform.checkpointBanner) {
+            platform.checkpointBanner.setScale(1.15);
+          }
+
+          this.showMessage(
+            'CHECKPOINT!',
+            'Progress saved! Keep climbing higher.',
+            1500
+          );
+        }
+      }
+    );
+    // Frame both the player and the bottom floor clearly on frame 1
     this.cameras.main.setDeadzone(240, 130);
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
-    this.cameras.main.centerOn(START_X, START_Y - 120);
+    this.cameras.main.centerOn(START_X, START_Y + 40);
 
     // Controls
     this.cursors = this.input.keyboard.createCursorKeys();
