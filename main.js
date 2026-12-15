@@ -16,6 +16,7 @@ class CrunchScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#83d8ee');
 
     this.drawBackground();
+    this.createBreeze();
 
     // Level and player
     //this.level = createLevel(this);
