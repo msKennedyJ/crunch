@@ -54,7 +54,62 @@ class CrunchScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.platforms);
 
     // Spring pad launch overlap
-   this.physics.add.overlap(
+    this.physics.add.overlap(this.player, this.springs, (player, spring) => {
+      if (!spring.active || spring.cooldown > 0) return;
+
+      spring.cooldown = 0.25;
+      player.setVelocityY(-840);
+      player.jumpCount = 1; // Allow a mid-air double jump after a spring launch
+
+      this.tweens.add({
+        targets: spring,
+        scaleY: { from: 0.65, to: 1.15 },
+        yoyo: true,
+        duration: 110,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          if (spring.active) {
+            spring.setScale(1, 1);
+            spring.refreshBody();
+          }
+        }
+      });
+    });
+
+    // Frame both the player and the bottom floor clearly on frame 1
+    this.cameras.main.setDeadzone(240, 130);
+    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+    this.cameras.main.centerOn(START_X, START_Y + 40);
+
+    // Controls
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys('A,D,W,SPACE,R');
+
+    // Double jump
+    this.player.jumpCount = 0;
+    this.player.maxJumps = 2;
+
+    // Energy & Kanji Quiz
+    this.energy = createEnergy(this);
+    this.kanjiQuiz = new KanjiEnergyQuiz(
+      this,
+      WORLD_WIDTH,
+      this.scale.height || 680
+    );
+
+    // Altitude & Best HUD (top-right, fixed to camera)
+    this.createAltitudeHud();
+
+    // Starting checkpoint & game state
+    this.checkpoint = {
+      x: START_X,
+      y: START_Y
+    };
+    this.message = null;
+    this.gameFinished = false;
+
+    // Checkpoint & fragile platform detection (registered after collider)
+    this.physics.add.overlap(
       this.player,
       this.platforms,
       (player, platform) => {
@@ -72,71 +127,6 @@ class CrunchScene extends Phaser.Scene {
         }
 
         if (platform.isCheckpoint && !platform.reached && feetNearTop) {
-          platform.reached = true;
-
-          this.checkpoint = {
-            x: platform.x,
-            y: platform.y - 55
-          };
-
-          if (platform.checkpointBanner) {
-            platform.checkpointBanner.setScale(1.15);
-          }
-
-          this.showMessage(
-            'CHECKPOINT!',
-            'Progress saved! Keep climbing higher.',
-            1500
-          );
-        }
-      }
-    );
-    // Frame both the player and the bottom floor clearly on frame 1
-    this.cameras.main.setDeadzone(240, 130);
-    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
-    this.cameras.main.centerOn(START_X, START_Y + 40);
-
-    // Controls
-    this.cursors = this.input.keyboard.createCursorKeys();
-    this.keys = this.input.keyboard.addKeys('A,D,W,SPACE,R');
-
-    // Double jump
-    this.player.jumpCount = 0;
-    this.player.maxJumps = 2;
-
-    // Energy
-    this.energy = createEnergy(this);
-    this.kanjiQuiz = new KanjiEnergyQuiz(
-      this,
-      WORLD_WIDTH,
-      this.scale.height || 680
-    );
-
-    // Altitude & Best HUD (top-right, fixed to camera)
-    this.createAltitudeHud();
-
-    // Starting checkpoint
-    this.checkpoint = {
-      x: START_X,
-      y: START_Y
-    };
-
-    // Game state
-    this.message = null;
-    this.gameFinished = false;
-
-    // Checkpoint & fragile platform detection
-    this.physics.add.overlap(
-      this.player,
-      this.platforms,
-      (player, platform) => {
-        const onGround = player.body.blocked.down || player.body.touching.down;
-
-        if (onGround && platform.kind === 'fragile' && !platform.triggered) {
-          platform.triggered = true;
-        }
-
-        if (platform.isCheckpoint && !platform.reached && onGround) {
           platform.reached = true;
 
           this.checkpoint = {
@@ -353,9 +343,12 @@ class CrunchScene extends Phaser.Scene {
 
   update(time, delta) {
     if (this.kanjiQuiz && this.kanjiQuiz.isOpen) {
-      this.player.setVelocityX(0);
+      if (this.player && this.player.body) {
+        this.player.setVelocityX(0);
+      }
       return;
     }
+
     if (this.gameFinished) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
         this.scene.restart();
@@ -482,7 +475,7 @@ class CrunchScene extends Phaser.Scene {
   // ENERGY EMPTY
   // --------------------------------------------------
 
-energyEmpty() {
+  energyEmpty() {
     if (this.kanjiQuiz && this.kanjiQuiz.isOpen) return;
 
     if (this.player && this.player.body) {
