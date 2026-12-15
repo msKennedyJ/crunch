@@ -45,10 +45,13 @@ class CrunchScene extends Phaser.Scene {
     this.energy = createEnergy(this);
 
     // Checkpoint: starting position
-    this.checkpoint = {
-      x: 470,
-      y: 2800
-    };
+    this.cameras.main.startFollow(
+      this.player,
+      true,
+      0.08,
+      0.08
+    );
+this.cameras.main.setDeadzone(180, 110);
 
     // Game state
     this.message = null;
