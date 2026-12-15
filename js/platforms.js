@@ -93,13 +93,19 @@ export function createPlatforms(scene) {
     ctx.fillStyle = grassSun;
     ctx.fillRect(bodyX + 2, 4, bodyW - 4, 2);
 
-    // Grass tufts along top edge
-    for (let x = bodyX + 4; x < bodyX + bodyW - 6; x += 10) {
+    // Grass tufts along top edge (outlined per-blade so no dark boxes overlap)
+    for (let x = bodyX + 4; x < bodyX + bodyW - 5; x += 10) {
       const tuftH = 2 + (x % 3);
+      const topY = 3 - tuftH;
+      const bladeColor = x % 2 === 0 ? grassSun : grassBright;
+
+      // 1px dark ink border around the single 3px-wide blade
       ctx.fillStyle = outline;
-      ctx.fillRect(x - 1, 3 - tuftH - 1, 5, tuftH + 2);
-      ctx.fillStyle = x % 2 === 0 ? grassSun : grassBright;
-      ctx.fillRect(x, 3 - tuftH, 3, tuftH + 1);
+      ctx.fillRect(x - 1, topY - 1, 5, tuftH + 2);
+
+      // Blade fill
+      ctx.fillStyle = bladeColor;
+      ctx.fillRect(x, topY, 3, tuftH + 1);
     }
 
     // 4. Hanging roots under floating platforms
@@ -207,14 +213,25 @@ export function createPlatforms(scene) {
     // Add a small grass/clover tuft on the other side
     if (!isGround && index % 2 === 0) {
       const plant = scene.add.graphics();
-      const px = x + width * 0.24;
+      const px = Math.round(x + width * 0.24);
 
+      // Stem
       plant.fillStyle(0x181425);
-      plant.fillRect(px - 5, surfaceY - 12, 11, 13);
-      plant.fillStyle(0x368c44);
       plant.fillRect(px - 1, surfaceY - 9, 3, 9);
-      plant.fillRect(px - 4, surfaceY - 7, 4, 3);
-      plant.fillRect(px + 2, surfaceY - 11, 4, 3);
+      plant.fillStyle(0x368c44);
+      plant.fillRect(px, surfaceY - 8, 1, 8);
+
+      // Left leaf
+      plant.fillStyle(0x181425);
+      plant.fillRect(px - 5, surfaceY - 7, 5, 4);
+      plant.fillStyle(0x66cf57);
+      plant.fillRect(px - 4, surfaceY - 6, 3, 2);
+
+      // Right leaf
+      plant.fillStyle(0x181425);
+      plant.fillRect(px + 1, surfaceY - 10, 5, 4);
+      plant.fillStyle(0xa9f06e);
+      plant.fillRect(px + 2, surfaceY - 9, 3, 2);
 
       plant.setDepth(3);
       platform.decorations ??= [];
