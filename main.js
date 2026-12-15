@@ -32,6 +32,7 @@ class CrunchScene extends Phaser.Scene {
 
     this.message = null;
     this.gameFinished = false;
+    this.checkpoint = { x: 470, y: 2800 };
     this.gameOverOverlay = null;
     this.showMessage('THE CRUNCH', 'Reach the summit! Move with ← → and jump with SPACE.', 2200);
     this.events.on('energy-empty', () => this.energyEmpty());
