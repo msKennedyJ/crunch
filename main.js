@@ -1,10 +1,11 @@
 import { createPlayer } from './js/player.js';
-import { createPlatforms } from './js/platforms.js';
+import { createPlatforms, spawnPlatformsUpTo, updatePlatforms } from './js/platforms.js';
 import { createEnergy } from './js/energy.js';
 
-const WORLD_WIDTH = 960;
-const WORLD_HEIGHT = 3000;
-const START_X = 470;
+const WORLD_WIDTH = 1152;
+const INITIAL_TOP_Y = -4000;
+const WORLD_BOTTOM_Y = 3000;
+const START_X = 576;
 const START_Y = 2750;
 
 class CrunchScene extends Phaser.Scene {
@@ -13,9 +14,12 @@ class CrunchScene extends Phaser.Scene {
   }
 
   create() {
-    // World & camera setup
-    this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    this.worldTopY = INITIAL_TOP_Y;
+    this.highestAltitude = 0;
+
+    // Wider physics & camera bounds; top expands automatically as you climb
+    this.physics.world.setBounds(0, this.worldTopY, WORLD_WIDTH, WORLD_BOTTOM_Y - this.worldTopY);
+    this.cameras.main.setBounds(0, this.worldTopY, WORLD_WIDTH, WORLD_BOTTOM_Y - this.worldTopY);
     this.cameras.main.setBackgroundColor('#6bc5eb');
 
     // Background and atmosphere
@@ -25,15 +29,13 @@ class CrunchScene extends Phaser.Scene {
 
     // Platforms and player
     this.platforms = createPlatforms(this);
-    this.ensureStartingPlatform();
-
     this.player = createPlayer(this, START_X, START_Y);
     this.physics.add.collider(this.player, this.platforms);
 
-    // Camera (set deadzone before startFollow so initial framing is immediate)
-    this.cameras.main.setDeadzone(180, 110);
+    // Wider camera framing so more of the climb is visible from the beginning
+    this.cameras.main.setDeadzone(240, 130);
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
-    this.cameras.main.centerOn(START_X, START_Y - 80);
+    this.cameras.main.centerOn(START_X, START_Y - 120);
 
     // Controls
     this.cursors = this.input.keyboard.createCursorKeys();
@@ -56,12 +58,17 @@ class CrunchScene extends Phaser.Scene {
     this.message = null;
     this.gameFinished = false;
 
-    // Checkpoint detection
+    // Checkpoint & fragile platform detection
     this.physics.add.overlap(
       this.player,
       this.platforms,
       (player, platform) => {
         const onGround = player.body.blocked.down || player.body.touching.down;
+
+        if (onGround && platform.kind === 'fragile' && !platform.triggered) {
+          platform.triggered = true;
+        }
+
         if (platform.isCheckpoint && !platform.reached && onGround) {
           platform.reached = true;
 
@@ -72,7 +79,7 @@ class CrunchScene extends Phaser.Scene {
 
           this.showMessage(
             'CHECKPOINT!',
-            'Your progress is saved. Keep climbing!',
+            'Progress saved! Keep climbing higher.',
             1500
           );
         }
@@ -81,8 +88,8 @@ class CrunchScene extends Phaser.Scene {
 
     // Welcome message
     this.showMessage(
-      'THE CRUNCH',
-      'Reach the summit! Move with LEFT and RIGHT and jump twice with SPACE.',
+      'ENDLESS CRUNCH',
+      'Climb as high as you can! Watch out for moving and fragile platforms.',
       2200
     );
 
@@ -92,64 +99,42 @@ class CrunchScene extends Phaser.Scene {
     });
   }
 
-  // Guarantees a solid starting platform beneath the player if platforms.js omits it
-  ensureStartingPlatform() {
-    if (!this.platforms) return;
-
-    const children = this.platforms.getChildren ? this.platforms.getChildren() : [];
-    const expectedFloorY = START_Y + 42;
-
-    const hasFloorUnderStart = children.some((plat) => {
-      const dx = Math.abs(plat.x - START_X);
-      const dy = Math.abs(plat.y - expectedFloorY);
-      return dx < 140 && dy < 70;
-    });
-
-    if (!hasFloorUnderStart) {
-      const floor = this.add.rectangle(START_X, expectedFloorY, 240, 28, 0x3b8c5e);
-      this.physics.add.existing(floor, true);
-      if (this.platforms.add) {
-        this.platforms.add(floor);
-      }
-    }
-  }
-
   // --------------------------------------------------
   // SKY, SUN & GROUNDED BASE
   // --------------------------------------------------
 
   drawBackground() {
     const g = this.add.graphics();
+    const totalHeight = WORLD_BOTTOM_Y - this.worldTopY;
 
-    // Smooth vertical sky gradient: crisp high sky at top -> soft daytime blue -> warm horizon near base
+    // Smooth sky gradient across the entire vertical span
     g.fillGradientStyle(
-      0x4da8da,
-      0x4da8da,
+      0x2f7ec2,
+      0x2f7ec2,
       0xd9f2e6,
       0xd9f2e6,
       1
     );
-    g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    g.fillRect(0, this.worldTopY, WORLD_WIDTH, totalHeight);
 
-    // Sun near upper-right sky
+    // Sun near upper-right of starting view
     g.fillStyle(0xfff4c2, 0.35);
-    g.fillCircle(780, 220, 95);
+    g.fillCircle(940, 2420, 95);
     g.fillStyle(0xffe785, 0.9);
-    g.fillCircle(780, 220, 62);
+    g.fillCircle(940, 2420, 62);
 
-    // Distant mountains ONLY near the lower base (y ~ 2450..2850), not floating in mid-sky
+    // Distant mountains & grass base anchored at bottom of world
     const baseY = 2780;
 
     g.fillStyle(0x7ec4b2, 0.45);
-    g.fillTriangle(0, baseY, 240, baseY - 290, 520, baseY);
-    g.fillTriangle(420, baseY, 730, baseY - 330, 960, baseY);
+    g.fillTriangle(0, baseY, 280, baseY - 290, 600, baseY);
+    g.fillTriangle(480, baseY, 860, baseY - 330, WORLD_WIDTH, baseY);
 
-    // Grassy base strip at the bottom of the climb
     g.fillStyle(0x58a878, 0.85);
-    g.fillRect(0, baseY - 12, WORLD_WIDTH, WORLD_HEIGHT - baseY + 12);
+    g.fillRect(0, baseY - 12, WORLD_WIDTH, WORLD_BOTTOM_Y - baseY + 12);
 
     g.fillStyle(0x3f8a60, 0.95);
-    g.fillRect(0, baseY + 18, WORLD_WIDTH, WORLD_HEIGHT - baseY - 18);
+    g.fillRect(0, baseY + 18, WORLD_WIDTH, WORLD_BOTTOM_Y - baseY - 18);
 
     g.setDepth(-10);
   }
@@ -162,11 +147,9 @@ class CrunchScene extends Phaser.Scene {
     if (!this.textures.exists('sky-cloud')) {
       const cg = this.make.graphics({ x: 0, y: 0, add: false });
 
-      // Soft shadow base
       cg.fillStyle(0xdbeff7, 0.9);
       cg.fillEllipse(76, 34, 136, 26);
 
-      // Puffy cloud puffs
       cg.fillStyle(0xffffff, 0.95);
       cg.fillEllipse(42, 28, 56, 28);
       cg.fillEllipse(76, 22, 72, 38);
@@ -176,22 +159,20 @@ class CrunchScene extends Phaser.Scene {
       cg.destroy();
     }
 
-    // Populate clouds throughout the sky climb with gentle parallax & drift
-    for (let y = 140; y < 2650; y += 260) {
-      const rowIndex = Math.floor(y / 260);
-      const x = 90 + ((rowIndex * 290 + (y % 5) * 70) % 720);
-      const scale = 0.75 + (rowIndex % 3) * 0.22;
+    for (let y = 2650; y > this.worldTopY + 200; y -= 260) {
+      const rowIndex = Math.abs(Math.floor(y / 260));
+      const x = 110 + ((rowIndex * 310 + (Math.abs(y) % 5) * 80) % (WORLD_WIDTH - 220));
+      const scale = 0.78 + (rowIndex % 3) * 0.22;
 
       const cloud = this.add.image(x, y, 'sky-cloud');
       cloud.setScale(scale);
       cloud.setAlpha(0.72 + (rowIndex % 2) * 0.15);
-      cloud.setScrollFactor(0.92, 1); // Subtle depth parallax
+      cloud.setScrollFactor(0.94, 1);
       cloud.setDepth(-6);
 
-      // Slow horizontal drift
       this.tweens.add({
         targets: cloud,
-        x: Phaser.Math.Clamp(x + (rowIndex % 2 === 0 ? 36 : -36), 40, WORLD_WIDTH - 40),
+        x: Phaser.Math.Clamp(x + (rowIndex % 2 === 0 ? 40 : -40), 60, WORLD_WIDTH - 60),
         duration: 6000 + (rowIndex % 4) * 1500,
         yoyo: true,
         repeat: -1,
@@ -225,7 +206,6 @@ class CrunchScene extends Phaser.Scene {
 
       callback: () => {
         const view = this.cameras.main.worldView;
-
         const x = view.x - 15;
         const y = view.y + Math.random() * view.height;
 
@@ -233,7 +213,7 @@ class CrunchScene extends Phaser.Scene {
         particle.setAlpha(0.25 + Math.random() * 0.45);
         particle.setDepth(-2);
 
-        const distance = 100 + Math.random() * 180;
+        const distance = 120 + Math.random() * 200;
 
         this.tweens.add({
           targets: particle,
@@ -269,6 +249,32 @@ class CrunchScene extends Phaser.Scene {
       return;
     }
 
+    // Update moving and fragile platforms
+    updatePlatforms(this, this.platforms, time, delta, this.player);
+
+    // Generate more platforms ahead of the player infinitely
+    const generateAheadY = this.player.y - 1400;
+    if (generateAheadY < this.platforms.highestGeneratedY) {
+      spawnPlatformsUpTo(this, this.platforms, generateAheadY);
+    }
+
+    // Expand world & camera ceiling smoothly when approaching the top bound
+    if (this.player.y < this.worldTopY + 1200) {
+      this.worldTopY -= 3000;
+      this.physics.world.setBounds(
+        0,
+        this.worldTopY,
+        WORLD_WIDTH,
+        WORLD_BOTTOM_Y - this.worldTopY
+      );
+      this.cameras.main.setBounds(
+        0,
+        this.worldTopY,
+        WORLD_WIDTH,
+        WORLD_BOTTOM_Y - this.worldTopY
+      );
+    }
+
     const left = this.cursors.left.isDown || this.keys.A.isDown;
     const right = this.cursors.right.isDown || this.keys.D.isDown;
     const jump =
@@ -277,10 +283,9 @@ class CrunchScene extends Phaser.Scene {
       Phaser.Input.Keyboard.JustDown(this.keys.W) ||
       Phaser.Input.Keyboard.JustDown(this.keys.SPACE);
 
-    const speed = 245;
+    const speed = 255;
 
     this.player.setVelocityX(left ? -speed : right ? speed : 0);
-
     this.player.x = Phaser.Math.Clamp(this.player.x, 24, WORLD_WIDTH - 24);
 
     const grounded = this.player.body.blocked.down || this.player.body.touching.down;
@@ -290,7 +295,7 @@ class CrunchScene extends Phaser.Scene {
     }
 
     if (jump && this.player.jumpCount < this.player.maxJumps) {
-      this.player.setVelocityY(-590);
+      this.player.setVelocityY(-595);
       this.player.jumpCount++;
       this.energy.spend(2.5);
     }
@@ -305,23 +310,15 @@ class CrunchScene extends Phaser.Scene {
       this.player.setFlipX(false);
     }
 
-    // Summit reached
-    if (this.player.y < 40) {
-      this.gameFinished = true;
-
-      this.showMessage(
-        'SUMMIT REACHED!',
-        'You climbed the Grasslands! Press R to play again.',
-        0
-      );
-
-      this.physics.pause();
-      this.energy.paused = true;
-      return;
+    // Track highest climb
+    const currentAltitude = Math.max(0, Math.round(START_Y - this.player.y));
+    if (currentAltitude > this.highestAltitude) {
+      this.highestAltitude = currentAltitude;
     }
 
-    // Falling detection
-    if (this.player.y > 3100) {
+    // Respawn if falling well below current checkpoint or bottom of world
+    const fallLimitY = Math.max(3100, this.checkpoint.y + 950);
+    if (this.player.y > fallLimitY) {
       this.respawnAtCheckpoint();
       return;
     }
@@ -344,7 +341,7 @@ class CrunchScene extends Phaser.Scene {
 
     this.showMessage(
       'WHOOPS!',
-      'You fell! Back to your last checkpoint.',
+      `You fell! Back to your checkpoint (${this.highestAltitude}m best).`,
       1500
     );
   }
@@ -371,12 +368,12 @@ class CrunchScene extends Phaser.Scene {
     }
 
     const panel = this.add
-      .container(480, 300)
+      .container(WORLD_WIDTH / 2, 320)
       .setScrollFactor(0)
       .setDepth(100);
 
     const bg = this.add
-      .rectangle(0, 0, 590, 116, 0x102b35, 0.94)
+      .rectangle(0, 0, 640, 116, 0x102b35, 0.94)
       .setStrokeStyle(4, 0xd7e8d3);
 
     const heading = this.add
@@ -396,13 +393,12 @@ class CrunchScene extends Phaser.Scene {
         color: '#f7f4df',
         align: 'center',
         wordWrap: {
-          width: 530
+          width: 580
         }
       })
       .setOrigin(0.5);
 
     panel.add([bg, heading, detail]);
-
     this.message = panel;
 
     if (duration > 0) {
@@ -423,8 +419,8 @@ class CrunchScene extends Phaser.Scene {
 const config = {
   type: Phaser.AUTO,
   parent: 'game',
-  width: 960,
-  height: 600,
+  width: 1152,
+  height: 680,
   backgroundColor: '#6bc5eb',
   pixelArt: true,
   roundPixels: true,
