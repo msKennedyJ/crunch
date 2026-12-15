@@ -330,53 +330,100 @@ createBreeze() {
     }
   }
 
-  drawBackground() {
-    const g = this.add.graphics();
+  
+drawBackground() {
+  const g = this.add.graphics();
 
-    g.fillGradientStyle(
-      0x83d8ee,
-      0x83d8ee,
-      0xc6f0dc,
-      0xc6f0dc,
-      1
+  // Soft sky gradient
+  g.fillGradientStyle(
+    0x72c9ed,
+    0x72c9ed,
+    0xc5edcf,
+    0xc5edcf,
+    1
+  );
+
+  g.fillRect(0, 0, 960, 3000);
+
+  // Sun
+  g.fillStyle(0xffe99a, 0.9);
+  g.fillCircle(790, 180, 65);
+
+  g.fillStyle(0xfff4c2, 0.45);
+  g.fillCircle(790, 180, 82);
+
+  // Distant clouds
+  for (let y = 130; y < 3000; y += 480) {
+    const cloudX = 120 + (y % 3) * 260;
+
+    g.fillStyle(0xffffff, 0.65);
+    g.fillEllipse(cloudX, y, 110, 25);
+    g.fillEllipse(cloudX + 25, y - 12, 65, 32);
+    g.fillEllipse(cloudX + 55, y, 85, 22);
+  }
+
+  // Distant mountain silhouettes
+  for (let y = 250; y < 3000; y += 480) {
+    g.fillStyle(0x83c9b0, 0.35);
+
+    g.fillTriangle(
+      0, y + 180,
+      230, y - 70,
+      460, y + 180
     );
 
-    g.fillRect(0, 0, 960, 3000);
+    g.fillTriangle(
+      400, y + 180,
+      680, y - 90,
+      960, y + 180
+    );
 
-    for (let y = 120; y < 3000; y += 420) {
-      g.fillStyle(0xffffff, 0.38);
+    // Snow-free sunlit mountain faces
+    g.fillStyle(0xb5e2bb, 0.35);
 
-      g.fillEllipse(
-        130 + (y % 3) * 210,
-        y,
-        110,
-        26
-      );
+    g.fillTriangle(
+      230, y - 70,
+      180, y + 35,
+      290, y + 35
+    );
+  }
 
-      g.fillEllipse(
-        190 + (y % 2) * 260,
-        y + 15,
-        150,
-        24
-      );
+  // Distant forest trees
+  for (let y = 330; y < 3000; y += 420) {
+    for (let x = 35; x < 960; x += 115) {
+      const treeX = x + ((y / 420) % 2) * 35;
 
-      g.fillStyle(0x5ebd9b, 0.25);
+      // Trunk
+      g.fillStyle(0x648b68, 0.45);
+      g.fillRect(treeX - 4, y + 90, 9, 65);
 
+      // Tree canopy
+      g.fillStyle(0x579e78, 0.4);
       g.fillTriangle(
-        0, y + 170,
-        270, y - 70,
-        540, y + 170
+        treeX - 38, y + 105,
+        treeX, y + 5,
+        treeX + 38, y + 105
       );
 
+      g.fillStyle(0x80c58a, 0.35);
       g.fillTriangle(
-        400, y + 190,
-        700, y - 55,
-        960, y + 190
+        treeX - 27, y + 72,
+        treeX, y + 10,
+        treeX + 27, y + 72
       );
     }
-
-    g.setDepth(-10);
   }
+
+  // Small distant bushes
+  for (let y = 390; y < 3000; y += 420) {
+    for (let x = 70; x < 960; x += 190) {
+      g.fillStyle(0x438c63, 0.35);
+      g.fillEllipse(x, y + 155, 65, 28);
+      g.fillEllipse(x + 18, y + 146, 42, 28);
+    }
+  }
+
+  g.setDepth(-10);
 }
 
 // Phaser game configuration
