@@ -1,245 +1,218 @@
 
 export function createPlayer(scene, x, y) {
-  const textureKey = 'crunch-hero';
-  const frameWidth = 32;
-  const frameHeight = 36;
+  const key = 'crunch-hero';
+  const W = 32;
+  const H = 40;
+  const frameNames = ['idle0', 'idle1', 'run0', 'run1', 'jump', 'fall'];
 
-  // Create the character spritesheet once.
-  if (!scene.textures.exists(textureKey)) {
-    const canvas = scene.textures.createCanvas(
-      textureKey,
-      frameWidth * 6,
-      frameHeight
-    );
-
+  if (!scene.textures.exists(key)) {
+    const canvas = scene.textures.createCanvas(key, W * 6, H);
     const ctx = canvas.getContext();
 
-    const drawCharacter = (frame, pose = 'idle') => {
+    const drawFrame = (index, pose) => {
       ctx.save();
-      ctx.translate(frame * frameWidth, 0);
-      ctx.clearRect(0, 0, frameWidth, frameHeight);
+      ctx.translate(index * W, 0);
+      ctx.clearRect(0, 0, W, H);
 
-      const pixel = (px, py, w, h, color) => {
+      const p = (x, y, w, h, color) => {
         ctx.fillStyle = color;
-        ctx.fillRect(px, py, w, h);
+        ctx.fillRect(x, y, w, h);
       };
 
-      // Colours
       const dark = '#07565f';
-      const teal = '#159c99';
-      const light = '#36d6b9';
-      const highlight = '#75f0d1';
+      const outline = '#06434c';
+      const teal = '#20bca9';
+      const light = '#55dfc2';
+      const pale = '#a0f5df';
+      const skin = '#b8ffe9';
+      const eye = '#102f3a';
       const white = '#ffffff';
-      const eye = '#12333d';
-      const cheek = '#ff9c9c';
+      const pink = '#ff9caa';
 
-      // Animation movement
       const running = pose === 'run';
-      const runningStep = frame % 2 === 0 ? 1 : -1;
       const jumping = pose === 'jump';
       const falling = pose === 'fall';
+      const step = index % 2 === 0 ? 1 : -1;
 
-      const bodyY = jumping ? 4 : falling ? 6 : 5;
-
-      // Feet
+      // Legs
       if (running) {
-        pixel(7, 29, 7, 5, dark);
-        pixel(19, 29 + runningStep, 7, 5, dark);
+        p(10, 29, 5, 8, outline);
+        p(20, 29 + step, 5, 8, outline);
+        p(8, 35, 8, 3, dark);
+        p(19, 35 - step, 8, 3, dark);
+      } else if (jumping) {
+        p(9, 29, 6, 6, outline);
+        p(19, 29, 6, 6, outline);
+        p(7, 33, 8, 3, dark);
+        p(19, 33, 8, 3, dark);
+      } else if (falling) {
+        p(10, 29, 5, 7, outline);
+        p(19, 29, 5, 7, outline);
+        p(8, 34, 8, 3, dark);
+        p(18, 34, 8, 3, dark);
       } else {
-        pixel(7, 30, 7, 5, dark);
-        pixel(18, 30, 7, 5, dark);
+        p(10, 29, 5, 7, outline);
+        p(19, 29, 5, 7, outline);
+        p(8, 34, 8, 3, dark);
+        p(18, 34, 8, 3, dark);
       }
-
-      pixel(8, 30, 5, 3, teal);
-      pixel(19, 30, 5, 3, teal);
 
       // Arms
-      if (running || jumping) {
-        pixel(2, 17 + (running ? runningStep : -2), 5, 8, dark);
-        pixel(25, 17 - (running ? runningStep : -2), 5, 8, dark);
-        pixel(3, 18 + (running ? runningStep : -2), 3, 5, light);
-        pixel(26, 18 - (running ? runningStep : -2), 3, 5, light);
+      if (running) {
+        p(4, 18 + step, 5, 10, dark);
+        p(23, 18 - step, 5, 10, dark);
+        p(5, 19 + step, 3, 7, light);
+        p(24, 19 - step, 3, 7, light);
+      } else if (jumping) {
+        p(2, 12, 5, 12, dark);
+        p(25, 12, 5, 12, dark);
+        p(3, 12, 3, 8, light);
+        p(26, 12, 3, 8, light);
+      } else if (falling) {
+        p(2, 16, 6, 9, dark);
+        p(24, 16, 6, 9, dark);
+        p(3, 16, 4, 6, light);
+        p(25, 16, 4, 6, light);
       } else {
-        pixel(2, 19, 5, 7, dark);
-        pixel(25, 19, 5, 7, dark);
-        pixel(3, 19, 3, 5, light);
-        pixel(26, 19, 3, 5, light);
+        p(4, 19, 5, 9, dark);
+        p(23, 19, 5, 9, dark);
+        p(5, 20, 3, 6, light);
+        p(24, 20, 3, 6, light);
       }
 
-      // Main body outline
-      pixel(5, bodyY + 2, 22, 23, dark);
-      pixel(4, bodyY + 6, 24, 16, dark);
-      pixel(7, bodyY, 18, 27, dark);
+      // Torso outline
+      p(8, 18, 17, 14, outline);
+      p(9, 17, 15, 15, outline);
 
-      // Main body
-      pixel(6, bodyY + 2, 20, 22, teal);
-      pixel(5, bodyY + 6, 22, 15, light);
-      pixel(8, bodyY + 1, 16, 24, light);
+      // Torso
+      p(9, 19, 15, 12, teal);
+      p(10, 18, 13, 13, light);
+      p(12, 20, 8, 2, pale);
 
-      // Top highlight
-      pixel(10, bodyY + 2, 10, 2, highlight);
-      pixel(7, bodyY + 5, 3, 3, highlight);
+      // Small chest badge
+      p(15, 24, 4, 4, dark);
+      p(16, 25, 2, 2, pale);
 
-      // Eyes
+      // Neck
+      p(13, 15, 7, 5, dark);
+      p(14, 16, 5, 4, skin);
+
+      // Head outline
+      p(7, 3, 19, 15, outline);
+      p(6, 6, 21, 10, outline);
+      p(8, 2, 17, 16, outline);
+
+      // Head and face
+      p(8, 5, 17, 12, teal);
+      p(9, 3, 15, 13, light);
+      p(10, 4, 11, 2, pale);
+
+      // Hair tuft
+      p(10, 1, 5, 4, dark);
+      p(13, 0, 5, 4, dark);
+      p(15, 2, 4, 2, teal);
+
+      // Ear
+      p(24, 9, 4, 5, dark);
+      p(25, 10, 2, 3, light);
+
+      // Side-facing eye
+      p(20, 7, 3, 5, eye);
+      p(21, 7, 1, 2, white);
+
+      // Nose
+      p(25, 11, 3, 3, skin);
+      p(27, 12, 2, 2, dark);
+
+      // Cheek and smile
+      p(20, 14, 4, 2, pink);
+      p(22, 15, 4, 1, dark);
+
+      // Small face highlight
+      p(10, 7, 2, 2, pale);
+
+      // Falling expression
       if (falling) {
-        // Surprised eyes
-        pixel(9, 12, 5, 6, eye);
-        pixel(19, 12, 5, 6, eye);
-        pixel(10, 13, 2, 2, white);
-        pixel(20, 13, 2, 2, white);
-      } else {
-        // Big friendly eyes
-        pixel(9, 12, 5, 6, eye);
-        pixel(19, 12, 5, 6, eye);
-        pixel(10, 12, 2, 2, white);
-        pixel(20, 12, 2, 2, white);
+        p(20, 7, 3, 5, white);
+        p(21, 8, 1, 3, eye);
+        p(23, 15, 3, 2, dark);
       }
-
-      // Rosy cheeks
-      pixel(5, 20, 4, 2, cheek);
-      pixel(23, 20, 4, 2, cheek);
-
-      // Smile
-      if (falling) {
-        pixel(13, 22, 6, 3, eye);
-        pixel(14, 23, 4, 1, white);
-      } else {
-        pixel(12, 22, 8, 2, eye);
-        pixel(13, 24, 6, 2, eye);
-        pixel(14, 23, 4, 1, white);
-      }
-
-      // Tiny decorative belly spot
-      pixel(14, 28, 4, 2, '#159c99');
 
       ctx.restore();
     };
 
-    // Six animation frames
-    drawCharacter(0, 'idle');
-    drawCharacter(1, 'idle');
-    drawCharacter(2, 'run');
-    drawCharacter(3, 'run');
-    drawCharacter(4, 'jump');
-    drawCharacter(5, 'fall');
+    drawFrame(0, 'idle');
+    drawFrame(1, 'idle');
+    drawFrame(2, 'run');
+    drawFrame(3, 'run');
+    drawFrame(4, 'jump');
+    drawFrame(5, 'fall');
 
     canvas.refresh();
 
-    // Register individual frames
-    const texture = scene.textures.get(textureKey);
+    const texture = scene.textures.get(key);
 
-    const frameNames = [
-      'idle0',
-      'idle1',
-      'run0',
-      'run1',
-      'jump',
-      'fall'
-    ];
-
-    frameNames.forEach((name, index) => {
-      texture.add(
-        name,
-        0,
-        index * frameWidth,
-        0,
-        frameWidth,
-        frameHeight
-      );
+    frameNames.forEach((name, i) => {
+      texture.add(name, 0, i * W, 0, W, H);
     });
   }
 
-  // Create animations once
+  // Create animations
   const animations = [
-    {
-      key: 'crunch-idle',
-      frames: ['idle0', 'idle1'],
-      frameRate: 3,
-      repeat: -1
-    },
-    {
-      key: 'crunch-run',
-      frames: ['run0', 'run1'],
-      frameRate: 9,
-      repeat: -1
-    },
-    {
-      key: 'crunch-jump',
-      frames: ['jump'],
-      frameRate: 1,
-      repeat: 0
-    },
-    {
-      key: 'crunch-fall',
-      frames: ['fall'],
-      frameRate: 1,
-      repeat: 0
-    }
+    ['crunch-idle', ['idle0', 'idle1'], 3],
+    ['crunch-run', ['run0', 'run1'], 10],
+    ['crunch-jump', ['jump'], 1],
+    ['crunch-fall', ['fall'], 1]
   ];
 
-  animations.forEach(animation => {
-    if (!scene.anims.exists(animation.key)) {
+  animations.forEach(([name, frames, rate]) => {
+    if (!scene.anims.exists(name)) {
       scene.anims.create({
-        key: animation.key,
-        frames: animation.frames.map(frame => ({
-          key: textureKey,
+        key: name,
+        frames: frames.map(frame => ({
+          key,
           frame
         })),
-        frameRate: animation.frameRate,
-        repeat: animation.repeat
+        frameRate: rate,
+        repeat: name === 'crunch-jump' || name === 'crunch-fall' ? 0 : -1
       });
     }
   });
 
-  // Create the player
-  const player = scene.physics.add.sprite(
-    x,
-    y,
-    textureKey,
-    'idle0'
-  );
+  const player = scene.physics.add.sprite(x, y, key, 'idle0');
 
-  player.setDisplaySize(64, 72);
-
-  // Allow falling below the level so main.js can respawn the player.
+  player.setDisplaySize(58, 72);
   player.setCollideWorldBounds(false);
-
   player.setBounce(0.04);
-
-  // Collision box
-  player.body.setSize(21, 27);
-  player.body.setOffset(5, 7);
-
+  player.body.setSize(19, 29);
+  player.body.setOffset(7, 8);
   player.setDepth(10);
 
-  // Start idle animation
   player.anims.play('crunch-idle');
 
-  // Automatically select animation based on movement
+  // Change animation automatically
   scene.events.on('update', () => {
     if (!player.active || !player.body) return;
 
-    const velocityY = player.body.velocity.y;
-    const velocityX = player.body.velocity.x;
-    const grounded = player.body.blocked.down ||
-      player.body.touching.down;
+    const vx = player.body.velocity.x;
+    const vy = player.body.velocity.y;
+    const grounded =
+      player.body.blocked.down || player.body.touching.down;
 
-    if (!grounded && velocityY < -30) {
-      if (player.anims.currentAnim?.key !== 'crunch-jump') {
-        player.anims.play('crunch-jump');
-      }
-    } else if (!grounded && velocityY > 50) {
-      if (player.anims.currentAnim?.key !== 'crunch-fall') {
-        player.anims.play('crunch-fall');
-      }
-    } else if (grounded && Math.abs(velocityX) > 10) {
-      if (player.anims.currentAnim?.key !== 'crunch-run') {
-        player.anims.play('crunch-run');
-      }
-    } else if (grounded) {
-      if (player.anims.currentAnim?.key !== 'crunch-idle') {
-        player.anims.play('crunch-idle');
-      }
+    let nextAnimation;
+
+    if (!grounded && vy < -30) {
+      nextAnimation = 'crunch-jump';
+    } else if (!grounded && vy > 50) {
+      nextAnimation = 'crunch-fall';
+    } else if (grounded && Math.abs(vx) > 10) {
+      nextAnimation = 'crunch-run';
+    } else {
+      nextAnimation = 'crunch-idle';
+    }
+
+    if (player.anims.currentAnim?.key !== nextAnimation) {
+      player.anims.play(nextAnimation);
     }
   });
 
