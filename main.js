@@ -23,12 +23,25 @@ class CrunchScene extends Phaser.Scene {
     this.keys = this.input.keyboard.addKeys('A,D,W,SPACE,R');
     this.energy = createEnergy(this);
 
-    this.physics.add.overlap(this.player, this.platforms, (player, platform) => {
-      if (platform.isCheckpoint && !platform.reached) {
-        platform.reached = true;
-        this.showMessage('CHECKPOINT!', 'A little further up the climb…', 1200);
-      }
-    });
+this.physics.add.overlap(this.player, this.platforms, (player, platform) => {
+  if (
+    platform.isCheckpoint &&
+    !platform.reached &&
+    player.body.blocked.down
+  ) {
+    platform.reached = true;
+    this.checkpoint = {
+      x: platform.x,
+      y: platform.y - 55
+    };
+
+    this.showMessage(
+      'CHECKPOINT!',
+      'Your progress is saved. Keep climbing!',
+      1400
+    );
+  }
+});
 
     this.message = null;
     this.gameFinished = false;
@@ -68,7 +81,17 @@ class CrunchScene extends Phaser.Scene {
       this.physics.pause();
       this.energy.paused = true;
     }
-    if (this.player.y > 3050) this.scene.restart();
+    if (this.player.y > 3100) {
+  this.player.setPosition(
+    this.checkpoint.x,
+    this.checkpoint.y
+  );
+  this.player.setVelocity(0, 0);
+  this.player.jumpCount = 0;
+  this.cameras.main.stopFollow();
+  this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+  this.showMessage('WHOOPS!', 'Back to your last checkpoint!', 1200);
+}
     this.energy.updateHud();
   }
 
