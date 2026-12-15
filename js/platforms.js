@@ -1,10 +1,13 @@
 export function createPlatforms(scene) {
   const group = scene.physics.add.staticGroup();
+  group.highestGeneratedY = 3000;
+  group.lastX = 480;
+  group.platformIndex = 0;
 
   // Create a detailed pixel-art platform texture.
-  // isGround = true keeps a full-width base strip; false shapes floating turf islands.
-  function createPlatformTexture(width, isGround = false) {
-    const key = `grass-platform-${width}-${isGround ? 'ground' : 'isle'}`;
+  // kind: 'normal' | 'moving' | 'fragile' | 'ground'
+  function createPlatformTexture(width, kind = 'normal') {
+    const key = `platform-${width}-${kind}`;
 
     if (scene.textures.exists(key)) return key;
 
@@ -15,30 +18,48 @@ export function createPlatforms(scene) {
     ctx.imageSmoothingEnabled = false;
 
     const outline = '#181425';
-    const soilDark = '#4a2e22';
-    const soilMid = '#7a4b2a';
-    const soilLight = '#a86c3c';
-    const soilHi = '#cf9257';
-    const grassShadow = '#235c38';
-    const grassMid = '#368c44';
-    const grassBright = '#66cf57';
-    const grassSun = '#a9f06e';
-    const rootColor = '#b57947';
+    const isGround = kind === 'ground';
 
-    // Stepped island inset for floating platforms so edges feel organic, not boxy
+    // Palette shifts subtly by platform type for instant readability
+    let soilDark = '#4a2e22';
+    let soilMid = '#7a4b2a';
+    let soilLight = '#a86c3c';
+    let soilHi = '#cf9257';
+    let grassShadow = '#235c38';
+    let grassMid = '#368c44';
+    let grassBright = '#66cf57';
+    let grassSun = '#a9f06e';
+
+    if (kind === 'moving') {
+      // Sky-teal / breeze-accented turf for moving platforms
+      grassShadow = '#1d5c63';
+      grassMid = '#288a8e';
+      grassBright = '#4ecdc4';
+      grassSun = '#9ef7ee';
+      soilMid = '#6b4938';
+      soilLight = '#966950';
+    } else if (kind === 'fragile') {
+      // Sun-bleached / autumn-amber fragile turf
+      grassShadow = '#7a4b1e';
+      grassMid = '#b87628';
+      grassBright = '#e8a838';
+      grassSun = '#ffd66b';
+      soilMid = '#693b28';
+      soilLight = '#94563b';
+    }
+
     const inset = isGround ? 0 : Math.min(6, Math.floor(width * 0.05));
     const bodyX = inset;
     const bodyW = Math.max(16, width - inset * 2);
 
-    // 1. Dark ink outline around soil & grass body
+    // 1. Dark ink outline
     ctx.fillStyle = outline;
     ctx.fillRect(bodyX, 6, bodyW, 34);
     if (!isGround && bodyW > 48) {
-      // Taper bottom underside slightly on floating platforms
       ctx.fillRect(bodyX + 4, 40, bodyW - 8, 3);
     }
 
-    // 2. Soil base + warm highlights
+    // 2. Soil layers
     ctx.fillStyle = soilMid;
     ctx.fillRect(bodyX + 1, 13, bodyW - 2, 26);
 
@@ -48,11 +69,9 @@ export function createPlatforms(scene) {
       ctx.fillRect(bodyX + 5, 39, bodyW - 10, 3);
     }
 
-    // Upper soil highlight band
     ctx.fillStyle = soilLight;
     ctx.fillRect(bodyX + 3, 15, bodyW - 6, 4);
 
-    // Pebble & earth specks
     for (let x = bodyX + 8; x < bodyX + bodyW - 10; x += 21) {
       const py = 20 + (x % 3) * 4;
       ctx.fillStyle = soilDark;
@@ -62,22 +81,7 @@ export function createPlatforms(scene) {
       ctx.fillRect(x + 8, py + 4, 3, 2);
     }
 
-    // Small pixel stones embedded in soil
-    const stoneRatios = [0.2, 0.52, 0.8];
-    stoneRatios.forEach((ratio, idx) => {
-      const sx = Math.round(bodyX + bodyW * ratio);
-      const sy = idx === 1 ? 18 : 26;
-      if (sx > bodyX + 6 && sx < bodyX + bodyW - 14) {
-        ctx.fillStyle = outline;
-        ctx.fillRect(sx - 1, sy - 1, 10, 7);
-        ctx.fillStyle = '#7c7568';
-        ctx.fillRect(sx, sy, 8, 5);
-        ctx.fillStyle = '#b5ad98';
-        ctx.fillRect(sx + 1, sy, 5, 2);
-      }
-    });
-
-    // 3. Layered grass cap & top rim
+    // 3. Top cap & rim
     ctx.fillStyle = outline;
     ctx.fillRect(bodyX, 3, bodyW, 13);
 
@@ -93,22 +97,20 @@ export function createPlatforms(scene) {
     ctx.fillStyle = grassSun;
     ctx.fillRect(bodyX + 2, 4, bodyW - 4, 2);
 
-    // Grass tufts along top edge (outlined per-blade so no dark boxes overlap)
+    // Per-blade top grass tufts (no dark square boxes)
     for (let x = bodyX + 4; x < bodyX + bodyW - 5; x += 10) {
       const tuftH = 2 + (x % 3);
       const topY = 3 - tuftH;
       const bladeColor = x % 2 === 0 ? grassSun : grassBright;
 
-      // 1px dark ink border around the single 3px-wide blade
       ctx.fillStyle = outline;
       ctx.fillRect(x - 1, topY - 1, 5, tuftH + 2);
 
-      // Blade fill
       ctx.fillStyle = bladeColor;
       ctx.fillRect(x, topY, 3, tuftH + 1);
     }
 
-    // 4. Hanging roots under floating platforms
+    // Hanging roots on floating platforms
     if (!isGround) {
       const rootSpots = [
         Math.round(bodyX + bodyW * 0.16),
@@ -118,7 +120,7 @@ export function createPlatforms(scene) {
         const rLen = idx === 0 ? 5 : 6;
         ctx.fillStyle = outline;
         ctx.fillRect(rx - 1, 41, 5, rLen + 1);
-        ctx.fillStyle = rootColor;
+        ctx.fillStyle = soilHi;
         ctx.fillRect(rx, 41, 3, rLen);
       });
     }
@@ -127,27 +129,22 @@ export function createPlatforms(scene) {
     return key;
   }
 
-  // Make a flower that gently sways in the breeze.
   function addFlower(x, y, colour) {
     const flower = scene.add.container(x, y);
     const art = scene.add.graphics();
 
-    // Stem
     art.fillStyle(0x2b6e37);
     art.fillRect(-1, -13, 2, 14);
 
-    // Leaf
     art.fillStyle(0x58c24d);
     art.fillRect(1, -8, 6, 3);
 
-    // Petals
     art.fillStyle(colour);
     art.fillRect(-2, -19, 4, 4);
     art.fillRect(-6, -15, 4, 4);
     art.fillRect(2, -15, 4, 4);
     art.fillRect(-2, -11, 4, 4);
 
-    // Flower centre
     art.fillStyle(0xffe066);
     art.fillRect(-2, -15, 4, 4);
 
@@ -166,18 +163,15 @@ export function createPlatforms(scene) {
     return flower;
   }
 
-  // Checkpoint banner post that brightens when reached
   function addCheckpointBanner(x, y) {
     const banner = scene.add.container(x, y);
     const art = scene.add.graphics();
 
-    // Wooden post
     art.fillStyle(0x181425);
     art.fillRect(-3, -34, 6, 34);
     art.fillStyle(0x9c6234);
     art.fillRect(-2, -33, 4, 32);
 
-    // Crimson ninja pennant
     art.fillStyle(0x181425);
     art.fillRect(2, -33, 13, 10);
     art.fillStyle(0xe43b44);
@@ -190,8 +184,18 @@ export function createPlatforms(scene) {
     return banner;
   }
 
-  function addPlatform(x, y, width = 150, checkpoint = false, index = 0, isGround = false) {
-    const key = createPlatformTexture(width, isGround);
+  function createPlatform(x, y, width = 150, options = {}) {
+    const {
+      checkpoint = false,
+      index = 0,
+      isGround = false,
+      kind = 'normal',
+      moveRange = 85,
+      moveSpeed = 1.4
+    } = options;
+
+    const texKind = isGround ? 'ground' : kind;
+    const key = createPlatformTexture(width, texKind);
     const platform = group.create(x, y, key);
 
     platform.setOrigin(0.5, 0.5);
@@ -199,85 +203,208 @@ export function createPlatforms(scene) {
 
     platform.isCheckpoint = checkpoint;
     platform.reached = false;
+    platform.kind = kind;
+    platform.baseX = x;
+    platform.baseY = y;
+    platform.prevX = x;
+    platform.prevY = y;
+    platform.moveRange = moveRange;
+    platform.moveSpeed = moveSpeed;
+    platform.movePhase = Math.random() * Math.PI * 2;
+    platform.decorations = [];
 
     const surfaceY = y - 21;
 
-    // Add swaying flowers on select platforms
-    if (!isGround && index % 3 !== 1) {
+    if (!isGround && kind === 'normal' && index % 3 !== 1) {
       const flowerColour = index % 2 === 0 ? 0xff85a6 : 0xf0beff;
-      const flower = addFlower(x - width * 0.24, surfaceY, flowerColour);
-      platform.decorations ??= [];
-      platform.decorations.push(flower);
+      platform.decorations.push(addFlower(x - width * 0.24, surfaceY, flowerColour));
     }
 
-    // Add a small grass/clover tuft on the other side
-    if (!isGround && index % 2 === 0) {
-      const plant = scene.add.graphics();
-      const px = Math.round(x + width * 0.24);
-
-      // Stem
-      plant.fillStyle(0x181425);
-      plant.fillRect(px - 1, surfaceY - 9, 3, 9);
-      plant.fillStyle(0x368c44);
-      plant.fillRect(px, surfaceY - 8, 1, 8);
-
-      // Left leaf
-      plant.fillStyle(0x181425);
-      plant.fillRect(px - 5, surfaceY - 7, 5, 4);
-      plant.fillStyle(0x66cf57);
-      plant.fillRect(px - 4, surfaceY - 6, 3, 2);
-
-      // Right leaf
-      plant.fillStyle(0x181425);
-      plant.fillRect(px + 1, surfaceY - 10, 5, 4);
-      plant.fillStyle(0xa9f06e);
-      plant.fillRect(px + 2, surfaceY - 9, 3, 2);
-
-      plant.setDepth(3);
-      platform.decorations ??= [];
-      platform.decorations.push(plant);
-    }
-
-    // Checkpoint banner
     if (checkpoint) {
       platform.checkpointBanner = addCheckpointBanner(x + width * 0.32, surfaceY);
+      platform.decorations.push(platform.checkpointBanner);
     }
 
     return platform;
   }
 
-  // Starting ground
-  addPlatform(480, 2970, 960, false, 0, true);
+  // Starting ground across the wider world
+  const worldW = scene.physics.world.bounds.width || 1152;
+  createPlatform(worldW / 2, 2970, worldW, false, 0, true);
 
-  // Grasslands climbing route
-  const layout = [
-    [480, 2840, 180],
-    [260, 2700, 145],
-    [650, 2560, 145],
-    [420, 2420, 155],
-    [180, 2280, 130],
-    [540, 2140, 155],
-    [790, 2000, 130],
-    [570, 1860, 160],
-    [300, 1720, 145],
-    [110, 1580, 125],
-    [390, 1440, 155],
-    [700, 1300, 145],
-    [500, 1160, 155],
-    [230, 1020, 135],
-    [520, 880, 155],
-    [790, 740, 135],
-    [590, 600, 155],
-    [330, 460, 145],
-    [540, 320, 175],
-    [760, 180, 145],
-    [480, 60, 220]
-  ];
+  // Initial climb up to y = 1400
+  let curY = 2840;
+  let curX = worldW / 2;
+  let step = 1;
 
-  layout.forEach((item, i) => {
-    const isCheckpoint = i === 9 || i === 17;
-    addPlatform(item[0], item[1], item[2], isCheckpoint, i + 1, false);
-  });
+  while (curY > 1400) {
+    const difficulty = Phaser.Math.Clamp((2840 - curY) / 3500, 0, 1);
+    const width = Math.round(Phaser.Math.Linear(175, 110, difficulty) + (Math.random() * 30 - 15));
+    const dx = Phaser.Math.Between(150, 270) * (step % 2 === 0 ? 1 : -1);
+    curX = Phaser.Math.Clamp(curX + dx, 110, worldW - 110);
+
+    const isCheckpoint = step % 10 === 0;
+    let kind = 'normal';
+    if (!isCheckpoint && step > 3) {
+      const roll = Math.random();
+      if (roll < 0.22 + difficulty * 0.2) kind = 'moving';
+      else if (roll < 0.36 + difficulty * 0.2) kind = 'fragile';
+    }
+
+    createPlatform(curX, curY, width, {
+      checkpoint: isCheckpoint,
+      index: step,
+      kind,
+      moveRange: Phaser.Math.Between(65, 115),
+      moveSpeed: 1.1 + difficulty * 1.1
+    });
+
+    curY -= Phaser.Math.Between(125, 152);
+    step++;
+  }
+
+  group.highestGeneratedY = curY;
+  group.lastX = curX;
+  group.platformIndex = step;
 
   return group;
+}
+
+export function spawnPlatformsUpTo(scene, group, targetTopY) {
+  const worldW = scene.physics.world.bounds.width || 1152;
+
+  while (group.highestGeneratedY > targetTopY) {
+    const step = group.platformIndex;
+    const heightClimbed = Math.max(0, 2840 - group.highestGeneratedY);
+    // Difficulty rises smoothly forever without ever hitting a brick wall
+    const difficulty = 1 - Math.exp(-heightClimbed / 4200);
+
+    // Platforms get narrower and gaps get wider as you climb higher
+    const minW = Math.round(Phaser.Math.Linear(120, 76, difficulty));
+    const maxW = Math.round(Phaser.Math.Linear(175, 115, difficulty));
+    const width = Phaser.Math.Between(minW, maxW);
+
+    const minGapX = Math.round(Phaser.Math.Linear(140, 210, difficulty));
+    const maxGapX = Math.round(Phaser.Math.Linear(260, 380, difficulty));
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    let nextX = group.lastX + dir * Phaser.Math.Between(minGapX, maxGapX);
+
+    // Bounce back toward center if near edges
+    if (nextX < 105) nextX = Phaser.Math.Between(120, 340);
+    if (nextX > worldW - 105) nextX = Phaser.Math.Between(worldW - 340, worldW - 120);
+
+    const minGapY = Math.round(Phaser.Math.Linear(122, 145, difficulty));
+    const maxGapY = Math.round(Phaser.Math.Linear(148, 178, difficulty));
+    const nextY = group.highestGeneratedY - Phaser.Math.Between(minGapY, maxGapY);
+
+    const isCheckpoint = step % 12 === 0;
+    let kind = 'normal';
+    if (!isCheckpoint) {
+      const roll = Math.random();
+      const movingChance = 0.2 + difficulty * 0.25;
+      const fragileChance = 0.14 + difficulty * 0.22;
+      if (roll < movingChance) {
+        kind = 'moving';
+      } else if (roll < movingChance + fragileChance) {
+        kind = 'fragile';
+      }
+    }
+
+    const createFn = group.getChildren()[0]?.scene ? null : null;
+    // Recreate via group.create using existing cached/new texture
+    const texKey = `platform-${width}-${kind}`;
+    if (!scene.textures.exists(texKey)) {
+      const h = 46;
+      const canvas = scene.textures.createCanvas(texKey, width, h);
+      const ctx = canvas.getContext();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#181425';
+      ctx.fillRect(4, 5, width - 8, 36);
+      ctx.fillStyle = kind === 'moving' ? '#288a8e' : kind === 'fragile' ? '#b87628' : '#368c44';
+      ctx.fillRect(5, 6, width - 10, 10);
+      ctx.fillStyle = kind === 'moving' ? '#9ef7ee' : kind === 'fragile' ? '#ffd66b' : '#a9f06e';
+      ctx.fillRect(6, 6, width - 12, 3);
+      ctx.fillStyle = kind === 'moving' ? '#6b4938' : kind === 'fragile' ? '#693b28' : '#7a4b2a';
+      ctx.fillRect(5, 16, width - 10, 23);
+      canvas.refresh();
+    }
+
+    const plat = group.create(nextX, nextY, texKey);
+    plat.setOrigin(0.5, 0.5);
+    plat.refreshBody();
+    plat.isCheckpoint = isCheckpoint;
+    plat.reached = false;
+    plat.kind = kind;
+    plat.baseX = nextX;
+    plat.baseY = nextY;
+    plat.prevX = nextX;
+    plat.prevY = nextY;
+    plat.moveRange = Phaser.Math.Between(70, 130);
+    plat.moveSpeed = 1.2 + difficulty * 1.4;
+    plat.movePhase = Math.random() * Math.PI * 2;
+    plat.decorations = [];
+
+    group.highestGeneratedY = nextY;
+    group.lastX = nextX;
+    group.platformIndex++;
+  }
+}
+
+export function updatePlatforms(scene, group, time, delta, player) {
+  const dt = Math.min(delta || 16.67, 50) / 1000;
+  const children = group.getChildren();
+
+  for (let i = 0; i < children.length; i++) {
+    const plat = children[i];
+    if (!plat.active || !plat.body) continue;
+
+    plat.prevX = plat.x;
+    plat.prevY = plat.y;
+
+    if (plat.kind === 'moving') {
+      const offset = Math.sin(time * 0.0015 * plat.moveSpeed + plat.movePhase) * plat.moveRange;
+      plat.x = plat.baseX + offset;
+      plat.refreshBody();
+
+      const dx = plat.x - plat.prevX;
+      // Carry the player along when standing on a moving platform
+      if (
+        player &&
+        player.body &&
+        (player.body.blocked.down || player.body.touching.down) &&
+        Math.abs(player.body.bottom - plat.body.top) <= 8 &&
+        player.x >= plat.x - plat.displayWidth * 0.55 &&
+        player.x <= plat.x + plat.displayWidth * 0.55
+      ) {
+        player.x += dx;
+      }
+
+      if (plat.decorations) {
+        plat.decorations.forEach((d) => {
+          if (d && d.active) d.x += dx;
+        });
+      }
+    }
+
+    if (plat.kind === 'fragile' && plat.triggered && !plat.fallen) {
+      plat.fragileTimer = (plat.fragileTimer || 0) + dt;
+      // Shake before dropping
+      plat.x = plat.baseX + Math.sin(time * 0.06) * 3;
+      plat.refreshBody();
+
+      if (plat.fragileTimer >= 0.55) {
+        plat.fallen = true;
+        plat.body.enable = false;
+        scene.tweens.add({
+          targets: plat,
+          y: plat.y + 140,
+          alpha: 0,
+          duration: 350,
+          onComplete: () => {
+            plat.destroy();
+          }
+        });
+      }
+    }
+  }
 }
