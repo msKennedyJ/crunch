@@ -5,7 +5,7 @@ export function createPlayer(scene, x, y) {
   const frameNames = ['idle0', 'idle1', 'run0', 'run1', 'jump0', 'jump1', 'fall'];
 
   if (!scene.textures.exists(key)) {
-    const canvas = scene.textures.createCanvas(key, W * 6, H);
+    const canvas = scene.textures.createCanvas(key, W * frameNames.length, H);
     const ctx = canvas.getContext();
 
     const drawFrame = (index, pose) => {
@@ -34,12 +34,15 @@ export function createPlayer(scene, x, y) {
 
       const isIdle = pose === 'idle';
       const running = pose === 'run';
-      const jumping = pose === 'jump';
+      const isJump0 = pose === 'jump' && index === 4;
+      const isJump1 = pose === 'jump' && index === 5;
+      const jumping = isJump0 || isJump1;
       const falling = pose === 'fall';
 
       // Animation offsets
       const bob = isIdle && index === 1 ? 1 : 0;
       const runStep = running ? (index % 2 === 0 ? -1 : 1) : 0;
+      const jumpKick = isJump1 ? -2 : 0;
       const tailWave = index % 2 === 0 ? 0 : 1;
 
       // 1. Katana strapped diagonally on the back
@@ -50,7 +53,7 @@ export function createPlayer(scene, x, y) {
       p(14, 24 + bob, 3, 4, outline);
 
       // 2. Flowing Headband Tails (behind head, blowing in the wind)
-      const tailY = 9 + bob + (jumping ? 2 : falling ? -2 : 0);
+      const tailY = 9 + bob + (jumping ? (isJump0 ? 1 : -1) : falling ? -2 : 0);
       p(3, tailY, 5, 3, outline);
       p(4, tailY + 1, 4, 1, scarf);
       p(1, tailY + 1 + tailWave, 4, 3, outline);
@@ -67,14 +70,20 @@ export function createPlayer(scene, x, y) {
         p(19 - runStep, 29, 2, 4, suitDark);
         p(18 - runStep, 33, 5, 3, white);
       } else if (jumping) {
-        // Tucked knees in mid-air
-        p(11, 28, 4, 5, outline);
-        p(12, 29, 2, 3, suitDark);
-        p(11, 32, 5, 3, white);
+        // Animated jump kick: front leg tucks up, back leg kicks out
+        p(10, 28 + jumpKick, 4, 5, outline);
+        p(11, 29 + jumpKick, 2, 3, suitDark);
+        p(10, 32 + jumpKick, 5, 3, white);
 
-        p(18, 27, 4, 5, outline);
-        p(19, 28, 2, 3, suitDark);
-        p(18, 31, 5, 3, white);
+        p(19, 29 - jumpKick, 4, 5, outline);
+        p(20, 30 - jumpKick, 2, 3, suitDark);
+        p(20, 33 - jumpKick, 5, 3, white);
+
+        // Little wind puff under feet on jump1
+        if (isJump1) {
+          p(12, 37, 8, 2, white);
+          p(14, 36, 4, 1, metal);
+        }
       } else if (falling) {
         // Dangling legs
         p(11, 29, 4, 7, outline);
@@ -110,11 +119,12 @@ export function createPlayer(scene, x, y) {
         p(5, 22 + runStep, 5, 2, suitMid);
         p(3, 22 + runStep, 2, 2, skin); // Tiny hand
       } else if (jumping) {
-        // Arms raised upward
-        p(7, 15, 4, 6, outline);
-        p(8, 16, 2, 4, suitMid);
-        p(22, 15, 4, 6, outline);
-        p(23, 16, 2, 4, suitMid);
+        // Arms raised upward with subtle lift on jump1
+        const armLift = isJump1 ? -1 : 0;
+        p(7, 15 + armLift, 4, 6, outline);
+        p(8, 16 + armLift, 2, 4, suitMid);
+        p(22, 15 + armLift, 4, 6, outline);
+        p(23, 16 + armLift, 2, 4, suitMid);
       } else if (falling) {
         // Arms flailing out
         p(5, 18, 5, 4, outline);
@@ -130,7 +140,7 @@ export function createPlayer(scene, x, y) {
       }
 
       // 6. Big Rounded Kawaii Head (Hood + Face Opening)
-      const hy = 3 + bob;
+      const hy = 3 + bob + (isJump1 ? -1 : 0);
       // Rounded silhouette (stepped corners remove the boxy robot look)
       p(9, hy, 15, 17, outline);
       p(7, hy + 2, 19, 13, outline);
@@ -193,7 +203,8 @@ export function createPlayer(scene, x, y) {
     drawFrame(2, 'run');
     drawFrame(3, 'run');
     drawFrame(4, 'jump');
-    drawFrame(5, 'fall');
+    drawFrame(5, 'jump');
+    drawFrame(6, 'fall');
 
     canvas.refresh();
 
@@ -207,7 +218,7 @@ export function createPlayer(scene, x, y) {
   const animations = [
     ['crunch-idle', ['idle0', 'idle1'], 4],
     ['crunch-run', ['run0', 'run1'], 10],
-    ['crunch-jump', ['jump'], 1],
+    ['crunch-jump', ['jump0', 'jump1'], 8],
     ['crunch-fall', ['fall'], 1]
   ];
 
@@ -220,7 +231,7 @@ export function createPlayer(scene, x, y) {
           frame
         })),
         frameRate: rate,
-        repeat: name === 'crunch-jump' || name === 'crunch-fall' ? 0 : -1
+        repeat: name === 'crunch-fall' ? 0 : -1
       });
     }
   });
