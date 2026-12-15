@@ -8,6 +8,7 @@ import {
   syncSpringsWithPlatforms
 } from './js/platforms.js';
 import { createEnergy } from './js/energy.js';
+import { KanjiEnergyQuiz } from './js/kanjiQuiz.js';
 
 const WORLD_WIDTH = 1152;
 const INITIAL_TOP_Y = -4000;
@@ -90,6 +91,11 @@ class CrunchScene extends Phaser.Scene {
 
     // Energy
     this.energy = createEnergy(this);
+    this.kanjiQuiz = new KanjiEnergyQuiz(
+      this,
+      WORLD_WIDTH,
+      this.scale.height || 680
+    );
 
     // Altitude & Best HUD (top-right, fixed to camera)
     this.createAltitudeHud();
@@ -331,6 +337,10 @@ class CrunchScene extends Phaser.Scene {
   // --------------------------------------------------
 
   update(time, delta) {
+    if (this.kanjiQuiz && this.kanjiQuiz.isOpen) {
+      this.player.setVelocityX(0);
+      return;
+    }
     if (this.gameFinished) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
         this.scene.restart();
@@ -457,12 +467,24 @@ class CrunchScene extends Phaser.Scene {
   // ENERGY EMPTY
   // --------------------------------------------------
 
-  energyEmpty() {
-    this.showMessage(
-      'OUT OF ENERGY!',
-      'Press R to restore energy and keep climbing.',
-      0
-    );
+energyEmpty() {
+    if (this.kanjiQuiz && this.kanjiQuiz.isOpen) return;
+
+    this.player.setVelocity(0, 0);
+
+    this.kanjiQuiz.open((answeredCorrectly) => {
+      if (answeredCorrectly) {
+        if (typeof this.energy.refillForPrototype === 'function') {
+          this.energy.refillForPrototype();
+        }
+        this.energy.paused = false;
+        this.showMessage(
+          'ENERGY RESTORED!',
+          'Great Kanji knowledge! Back to the climb.',
+          1300
+        );
+      }
+    });
   }
 
   // --------------------------------------------------
