@@ -1,7 +1,11 @@
-
 import { createPlayer } from './js/player.js';
 import { createPlatforms } from './js/platforms.js';
 import { createEnergy } from './js/energy.js';
+
+const WORLD_WIDTH = 960;
+const WORLD_HEIGHT = 3000;
+const START_X = 470;
+const START_Y = 2750;
 
 class CrunchScene extends Phaser.Scene {
   constructor() {
@@ -9,30 +13,27 @@ class CrunchScene extends Phaser.Scene {
   }
 
   create() {
-    // World setup
-    this.physics.world.setBounds(0, 0, 960, 3000);
-    this.cameras.main.setBounds(0, 0, 960, 3000);
-    this.cameras.main.setBackgroundColor('#83d8ee');
+    // World & camera setup
+    this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    this.cameras.main.setBackgroundColor('#6bc5eb');
 
     // Background and atmosphere
     this.drawBackground();
+    this.createClouds();
     this.createBreeze();
 
     // Platforms and player
     this.platforms = createPlatforms(this);
-    this.player = createPlayer(this, 470, 2750);
+    this.ensureStartingPlatform();
 
+    this.player = createPlayer(this, START_X, START_Y);
     this.physics.add.collider(this.player, this.platforms);
 
-    // Camera
-    this.cameras.main.startFollow(
-      this.player,
-      true,
-      0.08,
-      0.08
-    );
-
+    // Camera (set deadzone before startFollow so initial framing is immediate)
     this.cameras.main.setDeadzone(180, 110);
+    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+    this.cameras.main.centerOn(START_X, START_Y - 80);
 
     // Controls
     this.cursors = this.input.keyboard.createCursorKeys();
@@ -47,25 +48,21 @@ class CrunchScene extends Phaser.Scene {
 
     // Starting checkpoint
     this.checkpoint = {
-      x: 470,
-      y: 2750
+      x: START_X,
+      y: START_Y
     };
 
     // Game state
     this.message = null;
     this.gameFinished = false;
-    this.gameOverOverlay = null;
 
     // Checkpoint detection
     this.physics.add.overlap(
       this.player,
       this.platforms,
       (player, platform) => {
-        if (
-          platform.isCheckpoint &&
-          !platform.reached &&
-          player.body.blocked.down
-        ) {
+        const onGround = player.body.blocked.down || player.body.touching.down;
+        if (platform.isCheckpoint && !platform.reached && onGround) {
           platform.reached = true;
 
           this.checkpoint = {
@@ -95,12 +92,119 @@ class CrunchScene extends Phaser.Scene {
     });
   }
 
+  // Guarantees a solid starting platform beneath the player if platforms.js omits it
+  ensureStartingPlatform() {
+    if (!this.platforms) return;
+
+    const children = this.platforms.getChildren ? this.platforms.getChildren() : [];
+    const expectedFloorY = START_Y + 42;
+
+    const hasFloorUnderStart = children.some((plat) => {
+      const dx = Math.abs(plat.x - START_X);
+      const dy = Math.abs(plat.y - expectedFloorY);
+      return dx < 140 && dy < 70;
+    });
+
+    if (!hasFloorUnderStart) {
+      const floor = this.add.rectangle(START_X, expectedFloorY, 240, 28, 0x3b8c5e);
+      this.physics.add.existing(floor, true);
+      if (this.platforms.add) {
+        this.platforms.add(floor);
+      }
+    }
+  }
+
+  // --------------------------------------------------
+  // SKY, SUN & GROUNDED BASE
+  // --------------------------------------------------
+
+  drawBackground() {
+    const g = this.add.graphics();
+
+    // Smooth vertical sky gradient: crisp high sky at top -> soft daytime blue -> warm horizon near base
+    g.fillGradientStyle(
+      0x4da8da,
+      0x4da8da,
+      0xd9f2e6,
+      0xd9f2e6,
+      1
+    );
+    g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+    // Sun near upper-right sky
+    g.fillStyle(0xfff4c2, 0.35);
+    g.fillCircle(780, 220, 95);
+    g.fillStyle(0xffe785, 0.9);
+    g.fillCircle(780, 220, 62);
+
+    // Distant mountains ONLY near the lower base (y ~ 2450..2850), not floating in mid-sky
+    const baseY = 2780;
+
+    g.fillStyle(0x7ec4b2, 0.45);
+    g.fillTriangle(0, baseY, 240, baseY - 290, 520, baseY);
+    g.fillTriangle(420, baseY, 730, baseY - 330, 960, baseY);
+
+    // Grassy base strip at the bottom of the climb
+    g.fillStyle(0x58a878, 0.85);
+    g.fillRect(0, baseY - 12, WORLD_WIDTH, WORLD_HEIGHT - baseY + 12);
+
+    g.fillStyle(0x3f8a60, 0.95);
+    g.fillRect(0, baseY + 18, WORLD_WIDTH, WORLD_HEIGHT - baseY - 18);
+
+    g.setDepth(-10);
+  }
+
+  // --------------------------------------------------
+  // LAYERED SKY CLOUDS
+  // --------------------------------------------------
+
+  createClouds() {
+    if (!this.textures.exists('sky-cloud')) {
+      const cg = this.make.graphics({ x: 0, y: 0, add: false });
+
+      // Soft shadow base
+      cg.fillStyle(0xdbeff7, 0.9);
+      cg.fillEllipse(76, 34, 136, 26);
+
+      // Puffy cloud puffs
+      cg.fillStyle(0xffffff, 0.95);
+      cg.fillEllipse(42, 28, 56, 28);
+      cg.fillEllipse(76, 22, 72, 38);
+      cg.fillEllipse(112, 29, 54, 26);
+
+      cg.generateTexture('sky-cloud', 152, 54);
+      cg.destroy();
+    }
+
+    // Populate clouds throughout the sky climb with gentle parallax & drift
+    for (let y = 140; y < 2650; y += 260) {
+      const rowIndex = Math.floor(y / 260);
+      const x = 90 + ((rowIndex * 290 + (y % 5) * 70) % 720);
+      const scale = 0.75 + (rowIndex % 3) * 0.22;
+
+      const cloud = this.add.image(x, y, 'sky-cloud');
+      cloud.setScale(scale);
+      cloud.setAlpha(0.72 + (rowIndex % 2) * 0.15);
+      cloud.setScrollFactor(0.92, 1); // Subtle depth parallax
+      cloud.setDepth(-6);
+
+      // Slow horizontal drift
+      this.tweens.add({
+        targets: cloud,
+        x: Phaser.Math.Clamp(x + (rowIndex % 2 === 0 ? 36 : -36), 40, WORLD_WIDTH - 40),
+        duration: 6000 + (rowIndex % 4) * 1500,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+    }
+  }
+
   // --------------------------------------------------
   // BREEZE PARTICLES
   // --------------------------------------------------
 
   createBreeze() {
-    // Create particle texture once
     if (!this.textures.exists('breeze-particle')) {
       const graphics = this.make.graphics({
         x: 0,
@@ -108,19 +212,13 @@ class CrunchScene extends Phaser.Scene {
         add: false
       });
 
-      graphics.fillStyle(0xc5ef91);
+      graphics.fillStyle(0xffffff);
       graphics.fillRect(0, 0, 4, 3);
 
-      graphics.generateTexture(
-        'breeze-particle',
-        4,
-        3
-      );
-
+      graphics.generateTexture('breeze-particle', 4, 3);
       graphics.destroy();
     }
 
-    // Release drifting particles
     this.breezeTimer = this.time.addEvent({
       delay: 350,
       loop: true,
@@ -131,30 +229,19 @@ class CrunchScene extends Phaser.Scene {
         const x = view.x - 15;
         const y = view.y + Math.random() * view.height;
 
-        const particle = this.add.image(
-          x,
-          y,
-          'breeze-particle'
-        );
-
-        particle.setAlpha(
-          0.2 + Math.random() * 0.5
-        );
-
+        const particle = this.add.image(x, y, 'breeze-particle');
+        particle.setAlpha(0.25 + Math.random() * 0.45);
         particle.setDepth(-2);
 
         const distance = 100 + Math.random() * 180;
 
         this.tweens.add({
           targets: particle,
-
           x: x + distance,
           y: y - 10 - Math.random() * 20,
           alpha: 0,
-
           duration: 3000 + Math.random() * 2500,
           ease: 'Sine.easeInOut',
-
           onComplete: () => {
             particle.destroy();
           }
@@ -172,28 +259,18 @@ class CrunchScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
         this.scene.restart();
       }
-
       return;
     }
 
-    // Energy pause
     if (this.energy.paused) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
         this.energy.refillForPrototype();
       }
-
       return;
     }
 
-    // Movement controls
-    const left =
-      this.cursors.left.isDown ||
-      this.keys.A.isDown;
-
-    const right =
-      this.cursors.right.isDown ||
-      this.keys.D.isDown;
-
+    const left = this.cursors.left.isDown || this.keys.A.isDown;
+    const right = this.cursors.right.isDown || this.keys.D.isDown;
     const jump =
       Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
       Phaser.Input.Keyboard.JustDown(this.cursors.space) ||
@@ -202,39 +279,26 @@ class CrunchScene extends Phaser.Scene {
 
     const speed = 245;
 
-    this.player.setVelocityX(
-      left ? -speed : right ? speed : 0
-    );
+    this.player.setVelocityX(left ? -speed : right ? speed : 0);
 
-    // Keep player inside level boundaries
-    this.player.x = Phaser.Math.Clamp(
-      this.player.x,
-      24,
-      936
-    );
+    this.player.x = Phaser.Math.Clamp(this.player.x, 24, WORLD_WIDTH - 24);
 
-    // Reset jumps when landing
-    if (this.player.body.blocked.down) {
+    const grounded = this.player.body.blocked.down || this.player.body.touching.down;
+
+    if (grounded) {
       this.player.jumpCount = 0;
     }
 
-    // Double jump
-    if (
-      jump &&
-      this.player.jumpCount < this.player.maxJumps
-    ) {
+    if (jump && this.player.jumpCount < this.player.maxJumps) {
       this.player.setVelocityY(-590);
       this.player.jumpCount++;
-
       this.energy.spend(2.5);
     }
 
-    // Energy drains while moving
     if (left || right) {
       this.energy.spend(delta * 0.0025);
     }
 
-    // Character facing direction
     if (left) {
       this.player.setFlipX(true);
     } else if (right) {
@@ -253,7 +317,6 @@ class CrunchScene extends Phaser.Scene {
 
       this.physics.pause();
       this.energy.paused = true;
-
       return;
     }
 
@@ -272,24 +335,12 @@ class CrunchScene extends Phaser.Scene {
 
   respawnAtCheckpoint() {
     this.player.setVelocity(0, 0);
-
-    this.player.setPosition(
-      this.checkpoint.x,
-      this.checkpoint.y
-    );
-
+    this.player.setPosition(this.checkpoint.x, this.checkpoint.y);
     this.player.jumpCount = 0;
     this.player.setVelocityY(0);
 
-    // Restart camera follow
     this.cameras.main.stopFollow();
-
-    this.cameras.main.startFollow(
-      this.player,
-      true,
-      0.08,
-      0.08
-    );
+    this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
 
     this.showMessage(
       'WHOOPS!',
@@ -324,33 +375,22 @@ class CrunchScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(100);
 
-    const bg = this.add.rectangle(
-      0,
-      0,
-      590,
-      116,
-      0x102b35,
-      0.94
-    ).setStrokeStyle(4, 0xd7e8d3);
+    const bg = this.add
+      .rectangle(0, 0, 590, 116, 0x102b35, 0.94)
+      .setStrokeStyle(4, 0xd7e8d3);
 
-    const heading = this.add.text(
-      0,
-      -22,
-      title,
-      {
+    const heading = this.add
+      .text(0, -22, title, {
         fontFamily: 'monospace',
         fontSize: '25px',
         color: '#42e0ad',
         align: 'center',
         fontStyle: 'bold'
-      }
-    ).setOrigin(0.5);
+      })
+      .setOrigin(0.5);
 
-    const detail = this.add.text(
-      0,
-      22,
-      subtitle,
-      {
+    const detail = this.add
+      .text(0, 22, subtitle, {
         fontFamily: 'sans-serif',
         fontSize: '17px',
         color: '#f7f4df',
@@ -358,14 +398,10 @@ class CrunchScene extends Phaser.Scene {
         wordWrap: {
           width: 530
         }
-      }
-    ).setOrigin(0.5);
+      })
+      .setOrigin(0.5);
 
-    panel.add([
-      bg,
-      heading,
-      detail
-    ]);
+    panel.add([bg, heading, detail]);
 
     this.message = panel;
 
@@ -378,110 +414,6 @@ class CrunchScene extends Phaser.Scene {
       });
     }
   }
-
-  // --------------------------------------------------
-  // GRASSLANDS BACKGROUND
-  // --------------------------------------------------
-
-  drawBackground() {
-    const g = this.add.graphics();
-
-    // Sky gradient
-    g.fillGradientStyle(
-      0x72c9ed,
-      0x72c9ed,
-      0xc5edcf,
-      0xc5edcf,
-      1
-    );
-
-    g.fillRect(0, 0, 960, 3000);
-
-    // Sun
-    g.fillStyle(0xffe99a, 0.9);
-    g.fillCircle(790, 180, 65);
-
-    g.fillStyle(0xfff4c2, 0.45);
-    g.fillCircle(790, 180, 82);
-
-    // Clouds
-    for (let y = 130; y < 3000; y += 480) {
-      const cloudX = 120 + (y % 3) * 260;
-
-      g.fillStyle(0xffffff, 0.65);
-
-      g.fillEllipse(cloudX, y, 110, 25);
-      g.fillEllipse(cloudX + 25, y - 12, 65, 32);
-      g.fillEllipse(cloudX + 55, y, 85, 22);
-    }
-
-    // Distant mountains
-    for (let y = 250; y < 3000; y += 480) {
-      g.fillStyle(0x83c9b0, 0.35);
-
-      g.fillTriangle(
-        0, y + 180,
-        230, y - 70,
-        460, y + 180
-      );
-
-      g.fillTriangle(
-        400, y + 180,
-        680, y - 90,
-        960, y + 180
-      );
-
-      // Sunlit mountain faces
-      g.fillStyle(0xb5e2bb, 0.35);
-
-      g.fillTriangle(
-        230, y - 70,
-        180, y + 35,
-        290, y + 35
-      );
-    }
-
-    // Distant forest trees
-    for (let y = 330; y < 3000; y += 420) {
-      for (let x = 35; x < 960; x += 115) {
-        const treeX = x + ((y / 420) % 2) * 35;
-
-        // Trunk
-        g.fillStyle(0x648b68, 0.45);
-        g.fillRect(treeX - 4, y + 90, 9, 65);
-
-        // Main canopy
-        g.fillStyle(0x579e78, 0.4);
-
-        g.fillTriangle(
-          treeX - 38, y + 105,
-          treeX, y + 5,
-          treeX + 38, y + 105
-        );
-
-        // Canopy highlight
-        g.fillStyle(0x80c58a, 0.35);
-
-        g.fillTriangle(
-          treeX - 27, y + 72,
-          treeX, y + 10,
-          treeX + 27, y + 72
-        );
-      }
-    }
-
-    // Distant bushes
-    for (let y = 390; y < 3000; y += 420) {
-      for (let x = 70; x < 960; x += 190) {
-        g.fillStyle(0x438c63, 0.35);
-
-        g.fillEllipse(x, y + 155, 65, 28);
-        g.fillEllipse(x + 18, y + 146, 42, 28);
-      }
-    }
-
-    g.setDepth(-10);
-  }
 }
 
 // --------------------------------------------------
@@ -490,20 +422,14 @@ class CrunchScene extends Phaser.Scene {
 
 const config = {
   type: Phaser.AUTO,
-
   parent: 'game',
-
   width: 960,
   height: 600,
-
-  backgroundColor: '#83d8ee',
-
+  backgroundColor: '#6bc5eb',
   pixelArt: true,
   roundPixels: true,
-
   physics: {
     default: 'arcade',
-
     arcade: {
       gravity: {
         y: 1050
@@ -511,9 +437,7 @@ const config = {
       debug: false
     }
   },
-
   scene: [CrunchScene],
-
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH
