@@ -84,6 +84,52 @@ this.cameras.main.setDeadzone(180, 110);
         }
       }
     );
+    
+createBreeze() {
+  // Create a tiny pixel particle texture.
+  if (!this.textures.exists('breeze-particle')) {
+    const graphics = this.make.graphics({ x: 0, y: 0, add: false });
+
+    graphics.fillStyle(0xc5ef91);
+    graphics.fillRect(0, 0, 4, 3);
+
+    graphics.generateTexture('breeze-particle', 4, 3);
+    graphics.destroy();
+  }
+
+  // Occasionally release little drifting particles.
+  this.breezeTimer = this.time.addEvent({
+    delay: 350,
+    loop: true,
+    callback: () => {
+      const view = this.cameras.main.worldView;
+
+      const x = view.x - 15;
+      const y = view.y + Math.random() * view.height;
+
+      const particle = this.add.image(
+        x,
+        y,
+        'breeze-particle'
+      );
+
+      particle.setAlpha(0.2 + Math.random() * 0.5);
+      particle.setDepth(-2);
+
+      const distance = 100 + Math.random() * 180;
+
+      this.tweens.add({
+        targets: particle,
+        x: x + distance,
+        y: y - 10 - Math.random() * 20,
+        alpha: 0,
+        duration: 3000 + Math.random() * 2500,
+        ease: 'Sine.easeInOut',
+        onComplete: () => particle.destroy()
+      });
+    }
+  });
+}
 
     this.showMessage(
       'THE CRUNCH',
