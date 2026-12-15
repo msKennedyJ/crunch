@@ -1,4 +1,3 @@
-
 export function createPlayer(scene, x, y) {
   const key = 'crunch-hero';
   const W = 32;
@@ -14,129 +13,177 @@ export function createPlayer(scene, x, y) {
       ctx.translate(index * W, 0);
       ctx.clearRect(0, 0, W, H);
 
-      const p = (x, y, w, h, color) => {
+      // Pixel helper
+      const p = (px, py, pw, ph, color) => {
         ctx.fillStyle = color;
-        ctx.fillRect(x, y, w, h);
+        ctx.fillRect(Math.round(px), Math.round(py), Math.round(pw), Math.round(ph));
       };
 
-      const dark = '#07565f';
-      const outline = '#06434c';
-      const teal = '#20bca9';
-      const light = '#55dfc2';
-      const pale = '#a0f5df';
-      const skin = '#b8ffe9';
-      const eye = '#102f3a';
-      const white = '#ffffff';
-      const pink = '#ff9caa';
+      // Kawaii Ninja Palette
+      const outline = '#181425';   // Deep midnight ink
+      const suitDark = '#262b44';  // Dark navy stealth suit
+      const suitMid = '#3a4466';   // Suit highlight
+      const scarf = '#e43b44';     // Vibrant crimson ninja headband/scarf
+      const scarfHi = '#ff7777';   // Scarf highlight
+      const skin = '#ffd5b8';      // Warm skin tone
+      const blush = '#ff8da1';     // Kawaii cheek blush
+      const eye = '#181425';       // Large dark anime eyes
+      const white = '#ffffff';     // Eye sparkle & headband plate
+      const metal = '#9badb7';     // Katana & headband metal
+      const gold = '#fee761';      // Katana hilt wrap
 
+      const isIdle = pose === 'idle';
       const running = pose === 'run';
       const jumping = pose === 'jump';
       const falling = pose === 'fall';
-      const step = index % 2 === 0 ? 1 : -1;
 
-      // Legs
+      // Animation offsets
+      const bob = isIdle && index === 1 ? 1 : 0;
+      const runStep = running ? (index % 2 === 0 ? -1 : 1) : 0;
+      const tailWave = index % 2 === 0 ? 0 : 1;
+
+      // 1. Katana strapped diagonally on the back
+      p(7, 13 + bob, 2, 2, gold);     // Hilt pommel
+      p(8, 15 + bob, 3, 3, metal);    // Crossguard
+      p(10, 18 + bob, 3, 3, outline); // Scabbard
+      p(12, 21 + bob, 3, 3, outline);
+      p(14, 24 + bob, 3, 4, outline);
+
+      // 2. Flowing Headband Tails (behind head, blowing in the wind)
+      const tailY = 9 + bob + (jumping ? 2 : falling ? -2 : 0);
+      p(3, tailY, 5, 3, outline);
+      p(4, tailY + 1, 4, 1, scarf);
+      p(1, tailY + 1 + tailWave, 4, 3, outline);
+      p(1, tailY + 2 + tailWave, 3, 1, scarfHi);
+
+      // 3. Legs & Ninja Tabi Boots (Chibi compact proportions)
       if (running) {
-        p(10, 29, 5, 8, outline);
-        p(20, 29 + step, 5, 8, outline);
-        p(8, 35, 8, 3, dark);
-        p(19, 35 - step, 8, 3, dark);
+        // Dynamic running stride
+        p(11 + runStep, 29, 4, 6, outline);
+        p(12 + runStep, 30, 2, 4, suitDark);
+        p(11 + runStep, 34, 5, 3, white); // Tabi socks
+
+        p(18 - runStep, 28, 4, 6, outline);
+        p(19 - runStep, 29, 2, 4, suitDark);
+        p(18 - runStep, 33, 5, 3, white);
       } else if (jumping) {
-        p(9, 29, 6, 6, outline);
-        p(19, 29, 6, 6, outline);
-        p(7, 33, 8, 3, dark);
-        p(19, 33, 8, 3, dark);
+        // Tucked knees in mid-air
+        p(11, 28, 4, 5, outline);
+        p(12, 29, 2, 3, suitDark);
+        p(11, 32, 5, 3, white);
+
+        p(18, 27, 4, 5, outline);
+        p(19, 28, 2, 3, suitDark);
+        p(18, 31, 5, 3, white);
       } else if (falling) {
-        p(10, 29, 5, 7, outline);
-        p(19, 29, 5, 7, outline);
-        p(8, 34, 8, 3, dark);
-        p(18, 34, 8, 3, dark);
+        // Dangling legs
+        p(11, 29, 4, 7, outline);
+        p(12, 30, 2, 5, suitDark);
+        p(11, 35, 4, 3, white);
+
+        p(18, 29, 4, 7, outline);
+        p(19, 30, 2, 5, suitDark);
+        p(18, 35, 4, 3, white);
       } else {
-        p(10, 29, 5, 7, outline);
-        p(19, 29, 5, 7, outline);
-        p(8, 34, 8, 3, dark);
-        p(18, 34, 8, 3, dark);
+        // Idle stance
+        p(11, 29, 4, 7, outline);
+        p(12, 30, 2, 5, suitDark);
+        p(11, 35, 5, 3, white);
+
+        p(18, 29, 4, 7, outline);
+        p(19, 30, 2, 5, suitDark);
+        p(18, 35, 5, 3, white);
       }
 
-      // Arms
+      // 4. Torso (Compact chibi tunic + crimson sash)
+      p(10, 19 + bob, 13, 11, outline);
+      p(11, 20 + bob, 11, 9, suitDark);
+      p(12, 20 + bob, 8, 7, suitMid);
+      // Crimson waist sash
+      p(10, 26 + bob, 13, 3, scarf);
+      p(12, 26 + bob, 5, 1, scarfHi);
+
+      // 5. Arms (Classic "Naruto Run" trail when running!)
       if (running) {
-        p(4, 18 + step, 5, 10, dark);
-        p(23, 18 - step, 5, 10, dark);
-        p(5, 19 + step, 3, 7, light);
-        p(24, 19 - step, 3, 7, light);
+        // Both arms trailing backward
+        p(4, 21 + runStep, 7, 4, outline);
+        p(5, 22 + runStep, 5, 2, suitMid);
+        p(3, 22 + runStep, 2, 2, skin); // Tiny hand
       } else if (jumping) {
-        p(2, 12, 5, 12, dark);
-        p(25, 12, 5, 12, dark);
-        p(3, 12, 3, 8, light);
-        p(26, 12, 3, 8, light);
+        // Arms raised upward
+        p(7, 15, 4, 6, outline);
+        p(8, 16, 2, 4, suitMid);
+        p(22, 15, 4, 6, outline);
+        p(23, 16, 2, 4, suitMid);
       } else if (falling) {
-        p(2, 16, 6, 9, dark);
-        p(24, 16, 6, 9, dark);
-        p(3, 16, 4, 6, light);
-        p(25, 16, 4, 6, light);
+        // Arms flailing out
+        p(5, 18, 5, 4, outline);
+        p(6, 19, 3, 2, suitMid);
+        p(23, 18, 5, 4, outline);
+        p(24, 19, 3, 2, suitMid);
       } else {
-        p(4, 19, 5, 9, dark);
-        p(23, 19, 5, 9, dark);
-        p(5, 20, 3, 6, light);
-        p(24, 20, 3, 6, light);
+        // Cute resting arms
+        p(8, 20 + bob, 3, 7, outline);
+        p(9, 21 + bob, 1, 5, suitMid);
+        p(22, 20 + bob, 3, 7, outline);
+        p(23, 21 + bob, 1, 5, suitMid);
       }
 
-      // Torso outline
-      p(8, 18, 17, 14, outline);
-      p(9, 17, 15, 15, outline);
+      // 6. Big Rounded Kawaii Head (Hood + Face Opening)
+      const hy = 3 + bob;
+      // Rounded silhouette (stepped corners remove the boxy robot look)
+      p(9, hy, 15, 17, outline);
+      p(7, hy + 2, 19, 13, outline);
+      p(6, hy + 4, 21, 9, outline);
 
-      // Torso
-      p(9, 19, 15, 12, teal);
-      p(10, 18, 13, 13, light);
-      p(12, 20, 8, 2, pale);
+      // Hood fill
+      p(9, hy + 1, 15, 15, suitDark);
+      p(7, hy + 3, 19, 11, suitDark);
+      p(10, hy + 2, 12, 3, suitMid); // Top hood highlight
 
-      // Small chest badge
-      p(15, 24, 4, 4, dark);
-      p(16, 25, 2, 2, pale);
+      // Spiky cute hair tufts peeking out top
+      p(11, hy - 2, 3, 3, outline);
+      p(15, hy - 3, 4, 4, outline);
+      p(12, hy - 1, 2, 2, suitMid);
+      p(16, hy - 2, 2, 3, suitMid);
 
-      // Neck
-      p(13, 15, 7, 5, dark);
-      p(14, 16, 5, 4, skin);
+      // Face skin cutout (shifted slightly right for 3/4 platformer look)
+      p(11, hy + 6, 13, 8, skin);
+      p(10, hy + 7, 15, 6, skin);
 
-      // Head outline
-      p(7, 3, 19, 15, outline);
-      p(6, 6, 21, 10, outline);
-      p(8, 2, 17, 16, outline);
+      // 7. Crimson Ninja Headband & Metal Forehead Plate
+      p(7, hy + 4, 19, 3, scarf);
+      p(9, hy + 4, 14, 1, scarfHi);
+      p(16, hy + 4, 6, 3, metal);
+      p(17, hy + 5, 4, 1, white);
 
-      // Head and face
-      p(8, 5, 17, 12, teal);
-      p(9, 3, 15, 13, light);
-      p(10, 4, 11, 2, pale);
-
-      // Hair tuft
-      p(10, 1, 5, 4, dark);
-      p(13, 0, 5, 4, dark);
-      p(15, 2, 4, 2, teal);
-
-      // Ear
-      p(24, 9, 4, 5, dark);
-      p(25, 10, 2, 3, light);
-
-      // Side-facing eye
-      p(20, 7, 3, 5, eye);
-      p(21, 7, 1, 2, white);
-
-      // Nose
-      p(25, 11, 3, 3, skin);
-      p(27, 12, 2, 2, dark);
-
-      // Cheek and smile
-      p(20, 14, 4, 2, pink);
-      p(22, 15, 4, 1, dark);
-
-      // Small face highlight
-      p(10, 7, 2, 2, pale);
-
-      // Falling expression
+      // 8. Kawaii Eyes & Blush
       if (falling) {
-        p(20, 7, 3, 5, white);
-        p(21, 8, 1, 3, eye);
-        p(23, 15, 3, 2, dark);
+        // Cute panicked "> <" eyes when falling!
+        p(13, hy + 8, 2, 1, eye);
+        p(14, hy + 9, 2, 1, eye);
+        p(13, hy + 10, 2, 1, eye);
+
+        p(21, hy + 8, 2, 1, eye);
+        p(20, hy + 9, 2, 1, eye);
+        p(21, hy + 10, 2, 1, eye);
+      } else {
+        // Big expressive eyes with white anime sparkles
+        // Left eye
+        p(13, hy + 8, 3, 4, eye);
+        p(14, hy + 8, 1, 2, white);
+        // Right eye
+        p(20, hy + 8, 3, 4, eye);
+        p(21, hy + 8, 1, 2, white);
       }
+
+      // Rosy kawaii cheeks
+      p(11, hy + 11, 2, 1, blush);
+      p(23, hy + 11, 2, 1, blush);
+
+      // Lower Ninja Face Mask (covers chin/mouth)
+      p(10, hy + 12, 15, 3, suitDark);
+      p(11, hy + 12, 13, 1, suitMid);
 
       ctx.restore();
     };
@@ -151,7 +198,6 @@ export function createPlayer(scene, x, y) {
     canvas.refresh();
 
     const texture = scene.textures.get(key);
-
     frameNames.forEach((name, i) => {
       texture.add(name, 0, i * W, 0, W, H);
     });
@@ -159,7 +205,7 @@ export function createPlayer(scene, x, y) {
 
   // Create animations
   const animations = [
-    ['crunch-idle', ['idle0', 'idle1'], 3],
+    ['crunch-idle', ['idle0', 'idle1'], 4],
     ['crunch-run', ['run0', 'run1'], 10],
     ['crunch-jump', ['jump'], 1],
     ['crunch-fall', ['fall'], 1]
@@ -184,13 +230,13 @@ export function createPlayer(scene, x, y) {
   player.setDisplaySize(58, 72);
   player.setCollideWorldBounds(false);
   player.setBounce(0.04);
-  player.body.setSize(19, 29);
-  player.body.setOffset(7, 8);
+  player.body.setSize(16, 28);
+  player.body.setOffset(9, 9);
   player.setDepth(10);
 
   player.anims.play('crunch-idle');
 
-  // Change animation automatically
+  // Change animation automatically + flip sprite based on direction
   scene.events.on('update', () => {
     if (!player.active || !player.body) return;
 
@@ -198,6 +244,13 @@ export function createPlayer(scene, x, y) {
     const vy = player.body.velocity.y;
     const grounded =
       player.body.blocked.down || player.body.touching.down;
+
+    // Flip sprite horizontally to face movement direction
+    if (vx < -10) {
+      player.setFlipX(true);
+    } else if (vx > 10) {
+      player.setFlipX(false);
+    }
 
     let nextAnimation;
 
