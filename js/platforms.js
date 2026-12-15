@@ -1,102 +1,121 @@
-
 export function createPlatforms(scene) {
   const group = scene.physics.add.staticGroup();
 
   // Create a detailed pixel-art platform texture.
-  function createPlatformTexture(width) {
-    const key = `grass-platform-${width}`;
+  // isGround = true keeps a full-width base strip; false shapes floating turf islands.
+  function createPlatformTexture(width, isGround = false) {
+    const key = `grass-platform-${width}-${isGround ? 'ground' : 'isle'}`;
 
     if (scene.textures.exists(key)) return key;
 
-    const height = 42;
+    const height = 46;
     const texture = scene.textures.createCanvas(key, width, height);
     const ctx = texture.getContext();
 
     ctx.imageSmoothingEnabled = false;
 
-    // Main soil layer
-    ctx.fillStyle = '#79502f';
-    ctx.fillRect(0, 11, width, 31);
+    const outline = '#181425';
+    const soilDark = '#4a2e22';
+    const soilMid = '#7a4b2a';
+    const soilLight = '#a86c3c';
+    const soilHi = '#cf9257';
+    const grassShadow = '#235c38';
+    const grassMid = '#368c44';
+    const grassBright = '#66cf57';
+    const grassSun = '#a9f06e';
+    const rootColor = '#b57947';
 
-    // Deep soil underneath
-    ctx.fillStyle = '#513725';
-    ctx.fillRect(0, 34, width, 8);
+    // Stepped island inset for floating platforms so edges feel organic, not boxy
+    const inset = isGround ? 0 : Math.min(6, Math.floor(width * 0.05));
+    const bodyX = inset;
+    const bodyW = Math.max(16, width - inset * 2);
 
-    // Warm soil highlights
-    ctx.fillStyle = '#a36b3c';
-    ctx.fillRect(5, 15, width - 10, 4);
-    ctx.fillRect(12, 22, width - 24, 2);
-
-    // Soil shadows and texture
-    for (let x = 8; x < width - 8; x += 19) {
-      const y = 19 + (x % 4) * 3;
-
-      ctx.fillStyle = '#563a2b';
-      ctx.fillRect(x, y, 5, 3);
-
-      ctx.fillStyle = '#c18a51';
-      ctx.fillRect(x + 7, y + 6, 3, 2);
+    // 1. Dark ink outline around soil & grass body
+    ctx.fillStyle = outline;
+    ctx.fillRect(bodyX, 6, bodyW, 34);
+    if (!isGround && bodyW > 48) {
+      // Taper bottom underside slightly on floating platforms
+      ctx.fillRect(bodyX + 4, 40, bodyW - 8, 3);
     }
 
-    // Small stones
-    const stonePositions = [
-      [width * 0.18, 27],
-      [width * 0.48, 17],
-      [width * 0.78, 29]
-    ];
+    // 2. Soil base + warm highlights
+    ctx.fillStyle = soilMid;
+    ctx.fillRect(bodyX + 1, 13, bodyW - 2, 26);
 
-    stonePositions.forEach(([x, y], i) => {
-      ctx.fillStyle = '#766f62';
-      ctx.fillRect(x, y, 8, 5);
+    ctx.fillStyle = soilDark;
+    ctx.fillRect(bodyX + 1, 33, bodyW - 2, 6);
+    if (!isGround && bodyW > 48) {
+      ctx.fillRect(bodyX + 5, 39, bodyW - 10, 3);
+    }
 
-      ctx.fillStyle = '#aaa18b';
-      ctx.fillRect(x + 1, y, 5, 2);
+    // Upper soil highlight band
+    ctx.fillStyle = soilLight;
+    ctx.fillRect(bodyX + 3, 15, bodyW - 6, 4);
 
-      ctx.fillStyle = '#494b43';
-      ctx.fillRect(x + 5, y + 3, 3, 2);
+    // Pebble & earth specks
+    for (let x = bodyX + 8; x < bodyX + bodyW - 10; x += 21) {
+      const py = 20 + (x % 3) * 4;
+      ctx.fillStyle = soilDark;
+      ctx.fillRect(x, py, 5, 3);
+
+      ctx.fillStyle = soilHi;
+      ctx.fillRect(x + 8, py + 4, 3, 2);
+    }
+
+    // Small pixel stones embedded in soil
+    const stoneRatios = [0.2, 0.52, 0.8];
+    stoneRatios.forEach((ratio, idx) => {
+      const sx = Math.round(bodyX + bodyW * ratio);
+      const sy = idx === 1 ? 18 : 26;
+      if (sx > bodyX + 6 && sx < bodyX + bodyW - 14) {
+        ctx.fillStyle = outline;
+        ctx.fillRect(sx - 1, sy - 1, 10, 7);
+        ctx.fillStyle = '#7c7568';
+        ctx.fillRect(sx, sy, 8, 5);
+        ctx.fillStyle = '#b5ad98';
+        ctx.fillRect(sx + 1, sy, 5, 2);
+      }
     });
 
-    // Grass underneath the soil edge
-    ctx.fillStyle = '#28643c';
-    ctx.fillRect(0, 8, width, 8);
+    // 3. Layered grass cap & top rim
+    ctx.fillStyle = outline;
+    ctx.fillRect(bodyX, 3, bodyW, 13);
 
-    // Main grass surface
-    ctx.fillStyle = '#378e43';
-    ctx.fillRect(0, 5, width, 10);
+    ctx.fillStyle = grassShadow;
+    ctx.fillRect(bodyX + 1, 11, bodyW - 2, 4);
 
-    // Bright green top
-    ctx.fillStyle = '#64c956';
-    ctx.fillRect(0, 3, width, 7);
+    ctx.fillStyle = grassMid;
+    ctx.fillRect(bodyX + 1, 7, bodyW - 2, 5);
 
-    // Sunlit highlights
-    ctx.fillStyle = '#a1e86b';
-    ctx.fillRect(0, 3, width, 2);
-    ctx.fillRect(5, 5, width - 10, 2);
+    ctx.fillStyle = grassBright;
+    ctx.fillRect(bodyX + 1, 4, bodyW - 2, 4);
 
-    // Uneven grass blades
-    for (let x = 4; x < width - 4; x += 11) {
-      const bladeHeight = 2 + (x % 3);
+    ctx.fillStyle = grassSun;
+    ctx.fillRect(bodyX + 2, 4, bodyW - 4, 2);
 
-      ctx.fillStyle = x % 2 === 0 ? '#75d85d' : '#4cac49';
-      ctx.fillRect(x, 3 - bladeHeight, 3, bladeHeight + 2);
+    // Grass tufts along top edge
+    for (let x = bodyX + 4; x < bodyX + bodyW - 6; x += 10) {
+      const tuftH = 2 + (x % 3);
+      ctx.fillStyle = outline;
+      ctx.fillRect(x - 1, 3 - tuftH - 1, 5, tuftH + 2);
+      ctx.fillStyle = x % 2 === 0 ? grassSun : grassBright;
+      ctx.fillRect(x, 3 - tuftH, 3, tuftH + 1);
     }
 
-    // Grass overhangs
-    ctx.fillStyle = '#347c3e';
-    ctx.fillRect(0, 10, 5, 5);
-    ctx.fillRect(width - 5, 9, 5, 6);
-
-    // Hanging roots
-    ctx.fillStyle = '#a16a3e';
-    ctx.fillRect(15, 36, 3, 6);
-    ctx.fillRect(17, 38, 3, 3);
-    ctx.fillRect(width - 27, 35, 3, 7);
-    ctx.fillRect(width - 30, 38, 3, 3);
-
-    // Tiny grass tufts on the sides
-    ctx.fillStyle = '#65bd4d';
-    ctx.fillRect(2, 12, 3, 4);
-    ctx.fillRect(width - 5, 12, 3, 4);
+    // 4. Hanging roots under floating platforms
+    if (!isGround) {
+      const rootSpots = [
+        Math.round(bodyX + bodyW * 0.16),
+        Math.round(bodyX + bodyW * 0.82)
+      ];
+      rootSpots.forEach((rx, idx) => {
+        const rLen = idx === 0 ? 5 : 6;
+        ctx.fillStyle = outline;
+        ctx.fillRect(rx - 1, 41, 5, rLen + 1);
+        ctx.fillStyle = rootColor;
+        ctx.fillRect(rx, 41, 3, rLen);
+      });
+    }
 
     texture.refresh();
     return key;
@@ -105,15 +124,14 @@ export function createPlatforms(scene) {
   // Make a flower that gently sways in the breeze.
   function addFlower(x, y, colour) {
     const flower = scene.add.container(x, y);
-
     const art = scene.add.graphics();
 
     // Stem
-    art.fillStyle(0x347b3d);
+    art.fillStyle(0x2b6e37);
     art.fillRect(-1, -13, 2, 14);
 
     // Leaf
-    art.fillStyle(0x55b94b);
+    art.fillStyle(0x58c24d);
     art.fillRect(1, -8, 6, 3);
 
     // Petals
@@ -124,7 +142,7 @@ export function createPlatforms(scene) {
     art.fillRect(-2, -11, 4, 4);
 
     // Flower centre
-    art.fillStyle(0xffd85b);
+    art.fillStyle(0xffe066);
     art.fillRect(-2, -15, 4, 4);
 
     flower.add(art);
@@ -132,7 +150,7 @@ export function createPlatforms(scene) {
 
     scene.tweens.add({
       targets: flower,
-      angle: { from: -7, to: 7 },
+      angle: { from: -8, to: 8 },
       duration: 950 + Math.random() * 400,
       yoyo: true,
       repeat: -1,
@@ -142,9 +160,32 @@ export function createPlatforms(scene) {
     return flower;
   }
 
-  function addPlatform(x, y, width = 150, checkpoint = false, index = 0) {
-    const key = createPlatformTexture(width);
+  // Checkpoint banner post that brightens when reached
+  function addCheckpointBanner(x, y) {
+    const banner = scene.add.container(x, y);
+    const art = scene.add.graphics();
 
+    // Wooden post
+    art.fillStyle(0x181425);
+    art.fillRect(-3, -34, 6, 34);
+    art.fillStyle(0x9c6234);
+    art.fillRect(-2, -33, 4, 32);
+
+    // Crimson ninja pennant
+    art.fillStyle(0x181425);
+    art.fillRect(2, -33, 13, 10);
+    art.fillStyle(0xe43b44);
+    art.fillRect(3, -32, 11, 8);
+    art.fillStyle(0xffe066);
+    art.fillRect(6, -29, 3, 2);
+
+    banner.add(art);
+    banner.setDepth(5);
+    return banner;
+  }
+
+  function addPlatform(x, y, width = 150, checkpoint = false, index = 0, isGround = false) {
+    const key = createPlatformTexture(width, isGround);
     const platform = group.create(x, y, key);
 
     platform.setOrigin(0.5, 0.5);
@@ -153,59 +194,43 @@ export function createPlatforms(scene) {
     platform.isCheckpoint = checkpoint;
     platform.reached = false;
 
-    // Add flowers and small plants.
-    const surfaceY = y - 19;
+    const surfaceY = y - 21;
 
-    if (index % 3 !== 1) {
-      const flowerColour = index % 2 === 0 ? 0xff83a5 : 0xe9b7ff;
-      const flower = addFlower(
-        x - width * 0.25,
-        surfaceY,
-        flowerColour
-      );
-
+    // Add swaying flowers on select platforms
+    if (!isGround && index % 3 !== 1) {
+      const flowerColour = index % 2 === 0 ? 0xff85a6 : 0xf0beff;
+      const flower = addFlower(x - width * 0.24, surfaceY, flowerColour);
       platform.decorations ??= [];
       platform.decorations.push(flower);
     }
 
-    // Add a small plant on the other side.
-    if (index % 2 === 0) {
+    // Add a small grass/clover tuft on the other side
+    if (!isGround && index % 2 === 0) {
       const plant = scene.add.graphics();
+      const px = x + width * 0.24;
 
-      plant.fillStyle(0x287d3c);
-      plant.fillRect(x + width * 0.25, surfaceY - 8, 3, 8);
-      plant.fillRect(x + width * 0.25 - 4, surfaceY - 7, 5, 3);
-      plant.fillRect(x + width * 0.25 + 2, surfaceY - 11, 5, 3);
+      plant.fillStyle(0x181425);
+      plant.fillRect(px - 5, surfaceY - 12, 11, 13);
+      plant.fillStyle(0x368c44);
+      plant.fillRect(px - 1, surfaceY - 9, 3, 9);
+      plant.fillRect(px - 4, surfaceY - 7, 4, 3);
+      plant.fillRect(px + 2, surfaceY - 11, 4, 3);
 
       plant.setDepth(3);
-
       platform.decorations ??= [];
       platform.decorations.push(plant);
     }
 
-    // Special golden marker for checkpoints.
+    // Checkpoint banner
     if (checkpoint) {
-      const marker = scene.add.graphics();
-
-      marker.fillStyle(0xffd85b);
-      marker.fillTriangle(
-        x, y - 43,
-        x - 8, y - 29,
-        x + 8, y - 29
-      );
-
-      marker.fillStyle(0xfff2a3);
-      marker.fillRect(x - 2, y - 38, 4, 5);
-
-      marker.setDepth(5);
-      platform.checkpointMarker = marker;
+      platform.checkpointBanner = addCheckpointBanner(x + width * 0.32, surfaceY);
     }
 
     return platform;
   }
 
   // Starting ground
-  addPlatform(480, 2970, 960, false, 0);
+  addPlatform(480, 2970, 960, false, 0, true);
 
   // Grasslands climbing route
   const layout = [
@@ -234,14 +259,7 @@ export function createPlatforms(scene) {
 
   layout.forEach((item, i) => {
     const isCheckpoint = i === 9 || i === 17;
-
-    addPlatform(
-      item[0],
-      item[1],
-      item[2],
-      isCheckpoint,
-      i + 1
-    );
+    addPlatform(item[0], item[1], item[2], isCheckpoint, i + 1, false);
   });
 
   return group;
