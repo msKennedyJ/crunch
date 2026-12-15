@@ -408,3 +408,90 @@ export function updatePlatforms(scene, group, time, delta, player) {
     }
   }
 }
+
+export function createSpringTexture(scene) {
+  const key = 'ninja-spring-pad';
+  if (scene.textures.exists(key)) return key;
+
+  const w = 28;
+  const h = 16;
+  const canvas = scene.textures.createCanvas(key, w, h);
+  const ctx = canvas.getContext();
+  ctx.imageSmoothingEnabled = false;
+
+  const outline = '#181425';
+  const coilDark = '#5c6b73';
+  const coilLight = '#9eb3c2';
+  const topRed = '#e43b44';
+  const topHi = '#ff858d';
+
+  // Coil zig-zag base
+  ctx.fillStyle = outline;
+  ctx.fillRect(5, 7, 18, 8);
+  ctx.fillStyle = coilDark;
+  ctx.fillRect(6, 8, 16, 2);
+  ctx.fillRect(8, 10, 12, 2);
+  ctx.fillRect(6, 12, 16, 2);
+  ctx.fillStyle = coilLight;
+  ctx.fillRect(7, 8, 6, 1);
+  ctx.fillRect(7, 12, 6, 1);
+
+  // Bouncy crimson launch cap
+  ctx.fillStyle = outline;
+  ctx.fillRect(2, 2, 24, 6);
+  ctx.fillStyle = topRed;
+  ctx.fillRect(3, 3, 22, 4);
+  ctx.fillStyle = topHi;
+  ctx.fillRect(4, 3, 18, 2);
+
+  canvas.refresh();
+  return key;
+}
+
+export function createSpringsGroup(scene) {
+  return scene.physics.add.staticGroup();
+}
+
+export function maybeAttachSpring(scene, springsGroup, platform) {
+  if (!springsGroup || !platform || platform.kind === 'fragile') return null;
+  if (platform.displayWidth < 100) return null;
+
+  // ~22% chance on normal/moving platforms
+  if (Math.random() > 0.22) return null;
+
+  const texKey = createSpringTexture(scene);
+  const offsetX = Phaser.Math.Between(-24, 24);
+  const springY = platform.y - 21 - 7; // Sits flush on top of the 46px platform
+
+  const spring = springsGroup.create(platform.x + offsetX, springY, texKey);
+  spring.setOrigin(0.5, 0.5);
+  spring.refreshBody();
+  spring.parentPlatform = platform;
+  spring.offsetX = offsetX;
+  spring.cooldown = 0;
+
+  return spring;
+}
+
+export function syncSpringsWithPlatforms(springsGroup, delta) {
+  if (!springsGroup) return;
+  const dt = Math.min(delta || 16.67, 50) / 1000;
+
+  springsGroup.getChildren().forEach((spring) => {
+    if (!spring.active || !spring.body) return;
+
+    if (spring.cooldown > 0) {
+      spring.cooldown = Math.max(0, spring.cooldown - dt);
+    }
+
+    const plat = spring.parentPlatform;
+    if (plat && plat.active) {
+      const targetX = plat.x + spring.offsetX;
+      const targetY = plat.y - 21 - 7;
+      if (Math.abs(spring.x - targetX) > 0.1 || Math.abs(spring.y - targetY) > 0.1) {
+        spring.setPosition(targetX, targetY);
+        spring.refreshBody();
+      }
+    }
+  });
+}
