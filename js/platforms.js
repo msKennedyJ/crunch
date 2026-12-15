@@ -562,3 +562,78 @@ export function syncSpringsWithPlatforms(springsGroup, delta) {
     }
   });
 }
+
+export function createStarTexture(scene) {
+  const key = 'ninja-star-collectible';
+  if (scene.textures.exists(key)) return key;
+
+  const w = 22;
+  const h = 22;
+  const canvas = scene.textures.createCanvas(key, w, h);
+  const ctx = canvas.getContext();
+  ctx.imageSmoothingEnabled = false;
+
+  const outline = '#181425';
+  const goldDark = '#e09f1f';
+  const goldBright = '#ffe066';
+  const shine = '#fffbe0';
+
+  // Pixel star silhouette
+  ctx.fillStyle = outline;
+  ctx.fillRect(9, 1, 4, 4);
+  ctx.fillRect(2, 7, 18, 4);
+  ctx.fillRect(4, 11, 14, 4);
+  ctx.fillRect(3, 15, 5, 5);
+  ctx.fillRect(14, 15, 5, 5);
+
+  // Star body
+  ctx.fillStyle = goldDark;
+  ctx.fillRect(10, 2, 2, 14);
+  ctx.fillRect(3, 8, 16, 2);
+  ctx.fillRect(5, 11, 12, 3);
+  ctx.fillRect(4, 15, 3, 4);
+  ctx.fillRect(15, 15, 3, 4);
+
+  // Highlight
+  ctx.fillStyle = goldBright;
+  ctx.fillRect(10, 3, 2, 6);
+  ctx.fillRect(5, 8, 9, 2);
+
+  ctx.fillStyle = shine;
+  ctx.fillRect(10, 4, 1, 2);
+
+  canvas.refresh();
+  return key;
+}
+
+export function createStarsGroup(scene) {
+  return scene.physics.add.staticGroup();
+}
+
+export function maybeAttachStar(scene, starsGroup, platform) {
+  if (!starsGroup || !platform || platform.kind === 'ground') return null;
+
+  // ~45% chance to place a star above a platform
+  if (Math.random() > 0.45) return null;
+
+  const texKey = createStarTexture(scene);
+  const offsetX = Phaser.Math.Between(-28, 28);
+  const starY = platform.y - 21 - 28; // Floats slightly above the platform top
+
+  const star = starsGroup.create(platform.x + offsetX, starY, texKey);
+  star.setOrigin(0.5, 0.5);
+  star.refreshBody();
+  star.baseY = starY;
+  star.bobPhase = Math.random() * Math.PI * 2;
+
+  return star;
+}
+
+export function updateStars(starsGroup, time) {
+  if (!starsGroup) return;
+
+  starsGroup.getChildren().forEach((star) => {
+    if (!star.active) return;
+    star.y = star.baseY + Math.sin(time * 0.004 + star.bobPhase) * 4;
+  });
+}
