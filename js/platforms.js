@@ -239,7 +239,9 @@ export function createPlatforms(scene) {
 
   while (curY > 1400) {
     const difficulty = Phaser.Math.Clamp((2840 - curY) / 3500, 0, 1);
-    const width = Math.round(Phaser.Math.Linear(175, 110, difficulty) + (Math.random() * 30 - 15));
+    const width = Math.round(
+      Phaser.Math.Linear(175, 110, difficulty) + (Math.random() * 30 - 15)
+    );
     const dx = Phaser.Math.Between(150, 270) * (step % 2 === 0 ? 1 : -1);
     curX = Phaser.Math.Clamp(curX + dx, 110, worldW - 110);
 
@@ -266,6 +268,8 @@ export function createPlatforms(scene) {
   group.highestGeneratedY = curY;
   group.lastX = curX;
   group.platformIndex = step;
+  group.getTextureKey = createPlatformTexture;
+  group.createBanner = addCheckpointBanner;
 
   return group;
 }
@@ -276,10 +280,8 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
   while (group.highestGeneratedY > targetTopY) {
     const step = group.platformIndex;
     const heightClimbed = Math.max(0, 2840 - group.highestGeneratedY);
-    // Difficulty rises smoothly forever without ever hitting a brick wall
     const difficulty = 1 - Math.exp(-heightClimbed / 4200);
 
-    // Platforms get narrower and gaps get wider as you climb higher
     const minW = Math.round(Phaser.Math.Linear(120, 76, difficulty));
     const maxW = Math.round(Phaser.Math.Linear(175, 115, difficulty));
     const width = Phaser.Math.Between(minW, maxW);
@@ -289,7 +291,6 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
     const dir = Math.random() < 0.5 ? -1 : 1;
     let nextX = group.lastX + dir * Phaser.Math.Between(minGapX, maxGapX);
 
-    // Bounce back toward center if near edges
     if (nextX < 105) nextX = Phaser.Math.Between(120, 340);
     if (nextX > worldW - 105) nextX = Phaser.Math.Between(worldW - 340, worldW - 120);
 
@@ -310,9 +311,10 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
       }
     }
 
-    const createFn = group.getChildren()[0]?.scene ? null : null;
-    // Recreate via group.create using existing cached/new texture
-    const texKey = `platform-${width}-${kind}`;
+    const texKey = group.getTextureKey
+      ? group.getTextureKey(width, kind)
+      : `platform-${width}-${kind}`;
+
     if (!scene.textures.exists(texKey)) {
       const h = 46;
       const canvas = scene.textures.createCanvas(texKey, width, h);
@@ -320,11 +322,14 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
       ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = '#181425';
       ctx.fillRect(4, 5, width - 8, 36);
-      ctx.fillStyle = kind === 'moving' ? '#288a8e' : kind === 'fragile' ? '#b87628' : '#368c44';
+      ctx.fillStyle =
+        kind === 'moving' ? '#288a8e' : kind === 'fragile' ? '#b87628' : '#368c44';
       ctx.fillRect(5, 6, width - 10, 10);
-      ctx.fillStyle = kind === 'moving' ? '#9ef7ee' : kind === 'fragile' ? '#ffd66b' : '#a9f06e';
+      ctx.fillStyle =
+        kind === 'moving' ? '#9ef7ee' : kind === 'fragile' ? '#ffd66b' : '#a9f06e';
       ctx.fillRect(6, 6, width - 12, 3);
-      ctx.fillStyle = kind === 'moving' ? '#6b4938' : kind === 'fragile' ? '#693b28' : '#7a4b2a';
+      ctx.fillStyle =
+        kind === 'moving' ? '#6b4938' : kind === 'fragile' ? '#693b28' : '#7a4b2a';
       ctx.fillRect(5, 16, width - 10, 23);
       canvas.refresh();
     }
@@ -344,6 +349,12 @@ export function spawnPlatformsUpTo(scene, group, targetTopY) {
     plat.movePhase = Math.random() * Math.PI * 2;
     plat.decorations = [];
 
+    if (isCheckpoint && group.createBanner) {
+      const banner = group.createBanner(nextX + width * 0.32, nextY - 21);
+      plat.checkpointBanner = banner;
+      plat.decorations.push(banner);
+    }
+
     group.highestGeneratedY = nextY;
     group.lastX = nextX;
     group.platformIndex++;
@@ -356,13 +367,14 @@ export function updatePlatforms(scene, group, time, delta, player) {
 
   for (let i = 0; i < children.length; i++) {
     const plat = children[i];
-    if (!plat.active || !plat.body) continue;
+    if (!plat.active || !plat.body || !plat.body.enable) continue;
 
     plat.prevX = plat.x;
     plat.prevY = plat.y;
 
     if (plat.kind === 'moving') {
-      const offset = Math.sin(time * 0.0015 * plat.moveSpeed + plat.movePhase) * plat.moveRange;
+      const offset =
+        Math.sin(time * 0.0015 * plat.moveSpeed + plat.movePhase) * plat.moveRange;
       plat.x = plat.baseX + offset;
       plat.refreshBody();
 
@@ -401,6 +413,11 @@ export function updatePlatforms(scene, group, time, delta, player) {
           alpha: 0,
           duration: 350,
           onComplete: () => {
+            if (plat.decorations) {
+              plat.decorations.forEach((d) => {
+                if (d && d.active) d.destroy();
+              });
+            }
             plat.destroy();
           }
         });
